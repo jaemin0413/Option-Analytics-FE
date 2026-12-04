@@ -23,8 +23,10 @@ export function pct(ratio: number | null | undefined, digits = 1): string {
   return `${(ratio * 100).toFixed(digits)}%`
 }
 
+// 반올림해서 0이면 부호를 안 붙인다 (목업 동작)
 export function signed(v: number, digits = 2): string {
-  return `${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(digits)}`
+  const sign = Number(Math.abs(v).toFixed(digits)) === 0 ? '' : v < 0 ? '−' : '+'
+  return sign + Math.abs(v).toFixed(digits)
 }
 
 // GEX는 달러 단위라 십억으로 나눠 보여준다
@@ -60,4 +62,14 @@ export function marketOpenKst(iso: string): { at: Date; label: string } {
   if (etHour !== '9') at = new Date(Date.UTC(y, m - 1, d, 14, 30))
   const label = new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(at)
   return { at, label }
+}
+
+// 목업에서 옮긴 것. day·num은 위에 있는 것(null 허용)을 쓰고, signed만 목업의 0 처리를 따른다
+export const usd = (value: number) => '$' + num(value)
+export const percent = (value: number, digits = 1) => num(value, digits) + '%'
+
+export function gex(value: number | null) {
+  if (value == null) return '—'
+  if (Math.abs(value) >= 1e9) return signed(value / 1e9) + 'bn'
+  return signed(value / 1e6) + 'm'
 }

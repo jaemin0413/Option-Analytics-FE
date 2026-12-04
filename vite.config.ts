@@ -8,6 +8,10 @@ export default defineConfig(({ mode }) => {
     // gateway Nginx에서 https://<gateway>/option/ 아래로 서빙한다
     base: '/option/',
     plugins: [react()],
+    build: { rollupOptions: { output: { manualChunks(id) {
+      if (id.includes('lightweight-charts') || id.includes('fancy-canvas')) return 'charts'
+      if (id.includes('node_modules')) return 'vendor'
+    } } } },
     server: {
       proxy: {
         '/api': env.API_URL || 'http://localhost:8080',

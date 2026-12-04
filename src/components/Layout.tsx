@@ -1,21 +1,18 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { api, tokens } from '../api'
-
-const SearchIcon = () => (
-  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-4-4" /></svg>
-)
-const Chevron = () => (
-  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--blue)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
-)
+import { t } from '../copy'
+import { Message } from './Content'
 
 // 헤더 검색창에 치면 그 자리에서 결과가 펼쳐진다
 function Search() {
-  const [q, setQ] = useState('')
+  const [query, setQuery] = useState('')
+  const [open, setOpen] = useState(false)
   const [results, setResults] = useState<{ symbol: string; name: string | null }[]>([])
   const [loaded, setLoaded] = useState('')
   const navigate = useNavigate()
-  const key = q.trim().toUpperCase()
+  const input = useRef<HTMLInputElement>(null)
+  const key = query.trim().toUpperCase()
 
   useEffect(() => {
     if (!key) return
@@ -29,122 +26,112 @@ function Search() {
     return () => { alive = false; clearTimeout(timer) }
   }, [key])
 
-  function go(symbol: string) {
-    setQ('')
-    navigate(`/ticker/${symbol}`)
-  }
+  const show = !!key && open && loaded === key
+  const first = results[0]
 
-  return (
-    <form className="search" role="search" onSubmit={(e) => { e.preventDefault(); if (loaded === key && results[0]) go(results[0].symbol) }}>
-      <div className="search-box">
-        <SearchIcon />
-        <input type="search" aria-label="종목 검색" placeholder="종목 검색" value={q} onChange={(e) => setQ(e.target.value)} autoComplete="off" autoCapitalize="characters" />
-      </div>
-      {key && loaded === key && (
-        <section className="search-results" aria-label="검색 결과">
-          {results.map((r) => (
-            <Link key={r.symbol} className="search-item" to={`/ticker/${r.symbol}`} onClick={() => setQ('')}>
-              <span className="row" style={{ alignItems: 'baseline', gap: 10 }}>
-                <span style={{ fontSize: 18, fontWeight: 700 }}>{r.symbol}</span>
-                {r.name && <span className="muted">{r.name}</span>}
-              </span>
-              <Chevron />
-            </Link>
-          ))}
-          {results.length === 0 && (
-            <div role="status" style={{ padding: '12px 0', display: 'flex', flexDirection: 'column', gap: 2 }}>
-              <span style={{ fontWeight: 600 }}>‘{q.trim()}’로 시작하는 심볼이 없습니다</span>
-              <span className="muted">영문 심볼로 검색해 주세요. 예: NVDA</span>
-            </div>
-          )}
-        </section>
-      )}
-    </form>
-  )
+  return <form className="search" role="search" onSubmit={(event) => {
+    event.preventDefault()
+    if (first && show) {
+      setOpen(false)
+      setQuery('')
+      navigate('/ticker/' + first.symbol)
+    }
+  }} onBlur={(event) => {
+    if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false)
+  }} onKeyDown={(event) => {
+    if (event.key === 'Escape') {
+      input.current?.focus()
+      setOpen(false)
+    }
+  }}>
+    <div className="search-box">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+        <circle cx="11" cy="11" r="7" /><path d="M20 20l-4-4" />
+      </svg>
+      <input ref={input} type="search" aria-label={t('search.label')} placeholder={t('search.label')}
+        autoComplete="off" autoCapitalize="characters" value={query} onFocus={() => setOpen(true)}
+        onChange={(event) => { setQuery(event.target.value); setOpen(true) }} />
+    </div>
+    {show && <div className="search-results" aria-label="검색 결과">
+      {results.map((item) => <Link key={item.symbol} className="search-item" to={'/ticker/' + item.symbol}
+        onClick={() => { setQuery(''); setOpen(false) }}>
+        <span className="row"><b>{item.symbol}</b>{item.name && <span className="muted">{item.name}</span>}</span>
+        <span aria-hidden="true" className="chevron">›</span>
+      </Link>)}
+      {!results.length && <p role="status" className="search-empty">
+        <Message id="search.empty" vars={{ query: query.trim() }} />
+      </p>}
+    </div>}
+  </form>
 }
 
-function AccountSheet({ onClose }: { onClose: () => void }) {
-  const [agreed, setAgreed] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+function Account() {
+  const [open, setOpen] = useState(false)
   const navigate = useNavigate()
-  // 토큰에 이메일이 없어서 로그인할 때 적어 둔 값을 보여준다
-  const email = localStorage.getItem('email')
-  const ref = useRef<HTMLDivElement>(null)
-
-  // 열면 포커스를 시트 안으로, 닫으면 원래 자리로 돌려준다
-  useEffect(() => {
-    const prev = document.activeElement as HTMLElement | null
-    ref.current?.focus()
-    return () => prev?.focus()
-  }, [])
+  const outer = useRef<HTMLDivElement>(null)
+  const trigger = useRef<HTMLButtonElement>(null)
+  const firstItem = useRef<HTMLButtonElement>(null)
 
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
-    document.addEventListener('keydown', onKey)
-    return () => document.removeEventListener('keydown', onKey)
-  }, [onClose])
-
-  async function leave(action: () => Promise<void>) {
-    try {
-      await action()
-      tokens.clear()
-      navigate('/login')
-    } catch (e) {
-      setError((e as Error).message)
+    if (!open) return
+    firstItem.current?.focus()
+    function outside(event: PointerEvent) {
+      if (!outer.current?.contains(event.target as Node)) setOpen(false)
     }
-  }
+    function keyboard(event: KeyboardEvent) {
+      if (event.key === 'Escape') {
+        setOpen(false)
+        trigger.current?.focus()
+      }
+    }
+    document.addEventListener('pointerdown', outside)
+    document.addEventListener('keydown', keyboard)
+    return () => {
+      document.removeEventListener('pointerdown', outside)
+      document.removeEventListener('keydown', keyboard)
+    }
+  }, [open])
 
-  return (
-    <div className="sheet-bg" onClick={onClose}>
-      <div ref={ref} tabIndex={-1} className="sheet" role="dialog" aria-modal="true" aria-labelledby="acc-h" onClick={(e) => e.stopPropagation()}>
-        <div aria-hidden="true" style={{ width: 40, height: 4, borderRadius: 2, background: 'var(--line)', alignSelf: 'center' }} />
-        <div>
-          <h1 id="acc-h" style={{ fontSize: 22 }}>계정</h1>
-          {email && <p className="sub" style={{ fontSize: 15 }}>{email}</p>}
-        </div>
-        {/* 서버 로그아웃이 실패해도 이 기기에서는 로그아웃한다 */}
-        <button type="button" className="btn btn-weak" onClick={() => leave(() => api.logout().catch(() => {}))}>로그아웃</button>
-        <details>
-          <summary>회원 탈퇴<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg></summary>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 12, paddingBottom: 12 }}>
-            <p className="sub">계정이 삭제되고 되돌릴 수 없습니다. 다시 쓰려면 새로 가입해야 합니다.</p>
-            <label style={{ display: 'flex', alignItems: 'center', gap: 10, minHeight: 44, cursor: 'pointer' }}>
-              <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} style={{ width: 20, height: 20, margin: 0, accentColor: 'var(--red)' }} />
-              되돌릴 수 없다는 것을 확인했습니다
-            </label>
-            <button type="button" className="btn" disabled={!agreed} style={agreed ? { height: 48, background: 'var(--red)' } : { height: 48 }} onClick={() => leave(api.withdraw)}>탈퇴하기</button>
-          </div>
-        </details>
-        {error && <p className="err">{error}</p>}
-        <button type="button" className="btn" style={{ height: 48, background: 'transparent', color: 'var(--ink2)', fontWeight: 400 }} onClick={onClose}>닫기</button>
-      </div>
-    </div>
-  )
+  return <div className="account" ref={outer}>
+    <button ref={trigger} type="button" className="icon-btn" aria-label={t('account.label')} aria-expanded={open} aria-controls="account-panel"
+      onClick={() => setOpen(!open)}>
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+        <circle cx="12" cy="8" r="4" /><path d="M4 21c0-4 4-6 8-6s8 2 8 6" />
+      </svg>
+    </button>
+    {open && <>
+      <div className="account-backdrop" aria-hidden="true" onClick={() => { setOpen(false); trigger.current?.focus() }} />
+      <section className="account-panel card" id="account-panel" aria-label={t('account.label')}>
+        <h2><Message id="account.label" /></h2>
+        {tokens.access()
+          // 서버 로그아웃이 실패해도 이 기기에서는 로그아웃한다
+          ? <button ref={firstItem} type="button" className="btn btn-weak" onClick={() => {
+            api.logout().catch(() => {}).finally(() => { tokens.clear(); navigate('/login') })
+          }}><Message id="action.logout" /></button>
+          : <Link className="btn btn-weak" to="/login" onClick={() => setOpen(false)}><Message id="action.login" /></Link>}
+        <button type="button" className="plain-action" onClick={() => { setOpen(false); trigger.current?.focus() }}><Message id="action.close" /></button>
+      </section>
+    </>}
+  </div>
 }
 
 export function Layout() {
-  const [account, setAccount] = useState(false)
-
-  return (
-    <div className="page">
-      <div className="wrap">
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-          <header className="header">
-            <Link to="/" className="logo">Option</Link>
-            <Search />
-            <button type="button" className="icon-btn" aria-label="계정 메뉴" onClick={() => setAccount(true)}>
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4" /><path d="M4 21c0-4 4-6 8-6s8 2 8 6" /></svg>
-            </button>
-          </header>
-          <nav className="nav" aria-label="주 메뉴">
-            <NavLink to="/" end>대시보드</NavLink>
-            <NavLink to="/hit-rates">검증</NavLink>
-            <NavLink to="/journal">저널</NavLink>
-          </nav>
-        </div>
-        <Outlet />
+  const { pathname } = useLocation()
+  return <div className="page">
+    <div className="wrap">
+      <div className="site-head">
+        <header className="header">
+          <Link to="/" className="logo">OA<span className="logo-sub"><Message id="brand.sub" /></span></Link>
+          <Search key={'search' + pathname} />
+          <Account key={'account' + pathname} />
+        </header>
+        <nav className="nav" aria-label="주 메뉴">
+          <NavLink to="/" end><Message id="nav.dashboard" /></NavLink>
+          <NavLink to="/hit-rates"><Message id="nav.verify" /></NavLink>
+          <NavLink to="/journal"><Message id="nav.journal" /></NavLink>
+        </nav>
       </div>
-      {account && <AccountSheet onClose={() => setAccount(false)} />}
+      <main><Outlet /></main>
     </div>
-  )
+  </div>
 }
