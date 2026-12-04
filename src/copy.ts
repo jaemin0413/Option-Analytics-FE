@@ -1,6 +1,6 @@
 export const copy = {
   "verify.allSubjects": "전체 종목",
-  "group.etf": "기타 ETF",
+  "group.etf": "ETF",
   "verify.details.note": "길이가 긴 두 표만 접어 두었어요.",
   "verify.details": "지표 전체·실험 규칙",
   "verify.raw": "일정 반영 전 원점수",
