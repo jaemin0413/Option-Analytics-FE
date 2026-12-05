@@ -31,7 +31,7 @@ const outcomeCopy = (outcome: Result['outcome']) => t(`outcome.${outcome.toLower
 
 export function Dashboard() {
   const { data, error } = useLoad(load, [])
-  if (data && data !== 'empty') return <Market data={data} />
+  if (data && data !== 'empty' && data.indices.length) return <Market data={data} />
   return <div className="screen dashboard">
     <title>OA · 오늘 시장</title>
     <div className="page-title row spread"><h1><Message id="page.dashboard" /></h1></div>

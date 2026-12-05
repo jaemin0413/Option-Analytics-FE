@@ -15,7 +15,7 @@ const NONE: ChartView = { lens: null, indicator: null }
 function Detail({ symbol, data }: { symbol: string; data: TickerDetail }) {
   const [view, setView] = useState<ChartView>(NONE)
   // 차트는 상세와 따로 받는다(계약 6). 상세는 먼저 그리고 차트 칸만 기다린다
-  const chart = useLoad(() => oa.chart(symbol), [symbol])
+  const chart = useLoad(() => oa.chart(symbol).catch(e => e instanceof ApiError && e.status === 404 ? { bars: [] } as never : Promise.reject(e)), [symbol])
   const { analysis: a, options: o } = data, lens = view.lens
   function selectLens(id: CategoryId) { setView(lens === id ? NONE : { lens: id, indicator: defaultIndicator[id] }) }
   function selectIndicator(lens: CategoryId, indicator: IndicatorId) {

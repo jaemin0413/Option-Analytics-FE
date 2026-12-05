@@ -47,7 +47,7 @@ export const copy = {
   "verify.conclusion.higher": "앱 판단은 '늘 오른다'고 찍은 것보다 적중률이 높았어요.",
   "verify.alwaysUp": "늘 상승",
   "verify.app": "앱 판단",
-  "verify.scope": "{days}거래일 뒤 · {group} · {mode} · {since}–{until}",
+  "verify.scope": "{days}거래일 뒤 · {group} · {mode} · {period}",
   "verify.conditions": "조건 변경",
   "action.myJournal": "내 판단 기록 보기",
   "changes.hint": "오른쪽은 등급이 바뀐 쪽으로 움직인 범주예요.",
