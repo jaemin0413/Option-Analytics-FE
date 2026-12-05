@@ -1,3 +1,5 @@
+import type * as T from './types/api'
+
 // 백엔드 응답 타입은 v1 DTO 이름 그대로 둔다
 export type Range = { iv: number | null; ivExpiry: string | null; fallback: boolean | null; width: number | null; low: number | null; high: number | null; rvWidth: number | null }
 export type Concentration = { expiry: string | null; maxPain: number | null; callWall: number | null; putWall: number | null }
@@ -108,6 +110,12 @@ async function reissue(): Promise<boolean> {
 }
 
 export async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+  // 백엔드 없이 화면을 띄울 때(F3). 배포 빌드는 DEV가 false라 fixtures가 묶음에서 빠진다
+  if (import.meta.env.DEV && import.meta.env.VITE_FIXTURE && (method === 'GET' || method === 'PUT')) {
+    const data = (await import('./fixtures')).fixture(import.meta.env.VITE_FIXTURE, method, path, body)
+    if (data === undefined) throw new ApiError(404, 'FIXTURE', `고정 응답이 없습니다(VITE_FIXTURE=${import.meta.env.VITE_FIXTURE}): ${method} ${path}`)
+    return data as T
+  }
   try {
     return await send<T>(method, path, body)
   } catch (e) {
@@ -140,4 +148,20 @@ export const api = {
   journals: () => request<JournalEntry[]>('GET', '/api/journals?limit=50'),
   saveJournal: (entry: { symbol: string; targetSession: string; direction: Direction; memo: string }) =>
     request<JournalEntry>('PUT', '/api/journals', entry),
+}
+
+// 새 계약(types/api.ts, docs/ta-redesign/API.md) 클라이언트. 옛 페이지가 다 옮겨 오면 위 api의 옛 함수는 지운다
+export const oa = {
+  dashboard: () => request<T.Dashboard>('GET', '/api/dashboard'),
+  ticker: (symbol: string) => request<T.TickerDetail>('GET', `/api/tickers/${encodeURIComponent(symbol)}`),
+  chart: (symbol: string) => request<T.Chart>('GET', `/api/tickers/${encodeURIComponent(symbol)}/chart`),
+  tickers: (q?: string) => request<T.TickerItem[]>('GET', q ? `/api/tickers?q=${encodeURIComponent(q)}` : '/api/tickers'),
+  // null은 '전체'라 파라미터를 뺀다
+  hitRates: (scope: T.VerifyScope) => {
+    const params = new URLSearchParams()
+    for (const [key, value] of Object.entries(scope)) if (value != null) params.set(key, String(value))
+    return request<T.HitRates>('GET', `/api/hit-rates?${params}`)
+  },
+  journals: () => request<T.Journals>('GET', '/api/journals'),
+  saveJournal: (entry: T.JournalRequest) => request<T.JournalEntry>('PUT', '/api/journals', entry),
 }
