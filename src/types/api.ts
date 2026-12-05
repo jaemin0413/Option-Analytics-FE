@@ -24,7 +24,7 @@ export type Publication = {
   // 발표 달력에 다음 거래일이 없으면 null
   targetSession: string | null
   targetSession5: string | null
-  publishedAt: string
+  publishedAt: string | null
   nextPublishAt: string | null
   modelVersion: string
 }
