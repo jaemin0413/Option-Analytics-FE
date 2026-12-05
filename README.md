@@ -7,7 +7,7 @@ npm install
 npm run dev
 ```
 
-개발 서버는 `http://localhost:5173/option/`, `/api` 요청은 `localhost:8080` 백엔드로 넘긴다. 홈서버에 붙이려면 `.env.local`에 `API_URL=http://<apps IP>:8090`.
+개발 서버는 `http://localhost:5173/option/`, `/api` 요청은 `localhost:8080` 백엔드로 넘긴다. 홈서버에 붙이려면 `.env.local`에 `API_URL=http://<apps IP>:8090`. 백엔드 없이 띄우려면 `VITE_FIXTURE=normal npm run dev`(상태 이름은 `src/fixtures/index.ts`, 고정 응답은 `mockup`에서 `npm run fixtures`로 다시 만든다).
 
 ## 배포
 
