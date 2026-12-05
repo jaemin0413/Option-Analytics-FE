@@ -100,6 +100,7 @@ export type Options = {
   low: number | null
   high: number | null
   sigma: number | null
+  // 현재가 ±2σ 안의 행사가. 풋 벽·콜 벽·맥스페인 행사가는 범위 밖이어도 늘 들어 있다.
   strikes: Strike[]
 }
 export type TickerDetail = { publication: Publication; analysis: Summary; indicators: Indicator[]; options: Options | null }
