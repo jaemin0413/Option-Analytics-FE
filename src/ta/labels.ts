@@ -20,6 +20,10 @@ const shortName: Record<string, string> = {
 }
 export const nameOf = (item: { symbol: string; name: string | null }) => shortName[item.symbol] ?? item.name
 
+// 검색 결과 줄용: 짧은 이름 > 첫 한글 별칭 > API 이름. 별칭 첫 칸이 영문 약어일 수 있어 한글 있는 것만 고른다
+export const searchName = (item: { symbol: string; name: string | null }, aliases: Record<string, string[]>) =>
+  shortName[item.symbol] ?? aliases[item.symbol]?.find(a => /[가-힣]/.test(a)) ?? item.name
+
 // 검색창용: 심볼 접두, 한글 별칭·짧은 이름·영문 이름 포함으로 거른다. 공백은 양쪽 다 뺀다.
 // 순위: 심볼·별칭 완전 일치 > 접두 일치 > 포함. 같은 순위는 목록 순서를 따른다.
 export function matchTickers<T extends { symbol: string; name: string | null }>(

@@ -3,7 +3,7 @@ import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-do
 import { api, oa, tokens } from '../api'
 import { t } from '../copy'
 import aliases from '../data/aliases.json'
-import { matchTickers, nameOf } from '../ta/labels'
+import { matchTickers, searchName } from '../ta/labels'
 import { Message } from './Content'
 
 // 헤더 검색창에 치면 그 자리에서 결과가 펼쳐진다
@@ -48,7 +48,7 @@ function Search() {
     {show && <div className="search-results" aria-label="검색 결과">
       {results.map((item) => <Link key={item.symbol} className="search-item" to={'/ticker/' + item.symbol}
         onClick={() => { setQuery(''); setOpen(false) }}>
-        <span className="row"><b>{item.symbol}</b>{nameOf(item) && <span className="muted">{nameOf(item)}</span>}</span>
+        <span className="row"><b>{item.symbol}</b>{searchName(item, aliases) && <span className="muted">{searchName(item, aliases)}</span>}</span>
         <span aria-hidden="true" className="chevron">›</span>
       </Link>)}
       {!results.length && <p role="status" className="search-empty">

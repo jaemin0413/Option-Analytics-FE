@@ -2,7 +2,7 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { copy, type CopyKey } from '../src/copy'
 import { changedCategories, scorePosition, valueText } from '../src/ta/presentation'
-import { matchTickers } from '../src/ta/labels'
+import { matchTickers, searchName } from '../src/ta/labels'
 import { mergeLevels } from '../src/ta/chart'
 import { previousWeekday } from '../src/format'
 import { dashboardExample } from '../src/types/api.examples'
@@ -52,6 +52,9 @@ for (const { symbol, prior, current } of dashboardExample.changes) {
   check(syms('aapl')[0] === 'AAPL' && syms('aap')[0] === 'AAP', 'search symbol exact before prefix')
   check(syms('구글').sort().join() === 'GOOG,GOOGL', 'search 구글 -> GOOG and GOOGL')
   check(syms('엔비디아').length === 0 && syms('zzzz').length === 0, 'search unknown or unlisted -> empty')
+  const sn = (symbol: string, name: string) => searchName({ symbol, name }, { AAPL: ['애플'], ADM: ['ADM', '아처 대니얼스 미들랜드'], AES: ['AES'], SPY: ['에스앤피'] })
+  check(sn('AAPL', 'Apple Inc.') === '애플' && sn('ADM', 'Archer-Daniels') === '아처 대니얼스 미들랜드', 'searchName first Hangul alias')
+  check(sn('AES', 'AES Corp') === 'AES Corp' && sn('SPY', 'SPDR') === 'S&P 500', 'searchName falls back to name, short name wins')
 }
 
 // 문구 키(F11·F12). 코드에 적힌 키는 copy.ts에 있어야 하고, id="키"·t('키', {…})·topic/tip="주제"로 부른 문구의 {변수}는 다 넘겨야 한다.
