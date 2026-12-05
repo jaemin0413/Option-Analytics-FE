@@ -1,0 +1,31 @@
+async (page) => {
+  // 네 페이지(normal)와 afterClose 오늘 시장, verdicts 과거 성적을 통째로 찍는다
+  const base='http://localhost:5190/option',shots='../docs/ta-redesign/frontend-shots/'
+  const width=page.viewportSize().width,checks=[],failures=[],errors=[]
+  page.setDefaultTimeout(12000);page.on('pageerror',e=>errors.push(e.message))
+  const check=(ok,name,detail)=>{checks.push({name,pass:!!ok,detail});if(!ok)failures.push({name,detail})}
+  const settle=()=>page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))))
+  async function shoot(name,path) {
+    await page.goto(base+path);await page.locator('main h1').first().waitFor()
+    await page.waitForFunction(()=>!document.querySelector('main').innerText.includes('불러오는 중'))
+    if(path.startsWith('/ticker/'))await page.locator('.chart-host[data-visible-range]').waitFor()
+    await settle();await page.mouse.move(0,0)
+    check(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),width+' no overflow '+name)
+    check(await page.locator('main .err').count()===0,width+' no load error '+name,await page.locator('main .err').allInnerTexts())
+    await page.screenshot({path:shots+width+'-'+name+'.png',fullPage:true})
+  }
+  try {
+    await shoot('dashboard','/?fixture=normal')
+    await shoot('ticker-SPY','/ticker/SPY?fixture=normal')
+    await shoot('hit-rates','/hit-rates?fixture=normal')
+    await shoot('journal-guest','/journal?fixture=normal')
+    // 이 헤드리스 컨텍스트에서만 쓰는 가짜 토큰. 고정 응답 모드라 서버로 나가지 않는다
+    await page.evaluate(()=>localStorage.setItem('accessToken','fixture'))
+    await shoot('journal','/journal?fixture=normal')
+    await page.evaluate(()=>localStorage.removeItem('accessToken'))
+    await shoot('dashboard-afterClose','/?fixture=afterClose')
+    await shoot('hit-rates-verdicts','/hit-rates?fixture=verdicts')
+  } catch(error) {failures.push({name:'shot exception',detail:String(error)})}
+  check(errors.length===0,width+' no runtime errors',errors)
+  return {status:failures.length?'FAIL':'PASS',checks,failures,errors}
+}
