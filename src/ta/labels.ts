@@ -19,3 +19,23 @@ const shortName: Record<string, string> = {
   XLP: '필수소비재', XLRE: '부동산', XLU: '유틸리티', XLV: '헬스케어', XLY: '경기소비재',
 }
 export const nameOf = (item: { symbol: string; name: string | null }) => shortName[item.symbol] ?? item.name
+
+// 검색창용: 심볼 접두, 한글 별칭·짧은 이름·영문 이름 포함으로 거른다. 공백은 양쪽 다 뺀다.
+// 순위: 심볼·별칭 완전 일치 > 접두 일치 > 포함. 같은 순위는 목록 순서를 따른다.
+export function matchTickers<T extends { symbol: string; name: string | null }>(
+  list: T[], aliases: Record<string, string[]>, query: string, limit = 20,
+): T[] {
+  const norm = (s: string) => s.replace(/\s+/g, '').toLowerCase()
+  const q = norm(query)
+  if (!q) return []
+  const rank = (item: T) => {
+    const names = [...(aliases[item.symbol] ?? []), nameOf(item) ?? ''].map(norm).filter(Boolean)
+    const symbol = item.symbol.toLowerCase()
+    if (symbol === q || names.includes(q)) return 0
+    if (symbol.startsWith(q) || names.some((n) => n.startsWith(q))) return 1
+    if (names.some((n) => n.includes(q)) || norm(item.name ?? '').includes(q)) return 2
+    return 3
+  }
+  return list.map((item, i) => ({ item, i, r: rank(item) })).filter((x) => x.r < 3)
+    .sort((a, b) => a.r - b.r || a.i - b.i).slice(0, limit).map((x) => x.item)
+}

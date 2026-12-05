@@ -2,6 +2,7 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { copy, type CopyKey } from '../src/copy'
 import { changedCategories, scorePosition, valueText } from '../src/ta/presentation'
+import { matchTickers } from '../src/ta/labels'
 import { mergeLevels } from '../src/ta/chart'
 import { dashboardExample } from '../src/types/api.examples'
 import type { CategoryValue, GradeId } from '../src/types/api'
@@ -34,6 +35,19 @@ for (const { symbol, prior, current } of dashboardExample.changes) {
   const picks = changedCategories(current, prior)
   check(picks.length > 0, 'change reason not empty '+symbol)
   if (current.categories.some(c => delta(c) > 0)) check(picks.every(c => delta(c) > 0), 'change reason follows grade direction '+symbol)
+}
+
+// 종목 검색(F10): 한글 별칭·공백 무시·대소문자 무시, 별칭 없는 심볼은 목록에 있을 때만
+{
+  const list = [{ symbol: 'GOOG', name: 'Alphabet C' }, { symbol: 'GOOGL', name: 'Alphabet' }, { symbol: 'WDC', name: 'Western Digital' },
+    { symbol: 'AAPL', name: 'Apple Inc.' }, { symbol: 'AAP', name: 'Advance Auto Parts' }]
+  const al = { AAPL: ['애플'], GOOG: ['구글'], GOOGL: ['구글'], WDC: ['웨스턴 디지털'], NVDA: ['엔비디아'] }
+  const syms = (q: string) => matchTickers(list, al, q).map(i => i.symbol)
+  check(syms('애플')[0] === 'AAPL', 'search 애플 -> AAPL')
+  check(syms('웨스턴디지털').join() === 'WDC', 'search ignores whitespace')
+  check(syms('aapl')[0] === 'AAPL' && syms('aap')[0] === 'AAP', 'search symbol exact before prefix')
+  check(syms('구글').sort().join() === 'GOOG,GOOGL', 'search 구글 -> GOOG and GOOGL')
+  check(syms('엔비디아').length === 0 && syms('zzzz').length === 0, 'search unknown or unlisted -> empty')
 }
 
 // 문구 키(F11·F12). 코드에 적힌 키는 copy.ts에 있어야 하고, id="키"·t('키', {…})·topic/tip="주제"로 부른 문구의 {변수}는 다 넘겨야 한다.

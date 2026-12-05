@@ -1,33 +1,25 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { api, oa, tokens } from '../api'
 import { t } from '../copy'
-import { nameOf } from '../ta/labels'
+import aliases from '../data/aliases.json'
+import { matchTickers, nameOf } from '../ta/labels'
 import { Message } from './Content'
 
 // 헤더 검색창에 치면 그 자리에서 결과가 펼쳐진다
 function Search() {
   const [query, setQuery] = useState('')
   const [open, setOpen] = useState(false)
-  const [results, setResults] = useState<{ symbol: string; name: string | null }[]>([])
-  const [loaded, setLoaded] = useState('')
+  const [list, setList] = useState<{ symbol: string; name: string | null }[]>([])
   const navigate = useNavigate()
   const input = useRef<HTMLInputElement>(null)
-  const key = query.trim().toUpperCase()
+  const key = query.trim()
 
-  useEffect(() => {
-    if (!key) return
-    // 늦게 온 이전 검색어 응답이 새 결과를 덮지 않게 한다
-    let alive = true
-    const timer = setTimeout(() => {
-      oa.tickers(key)
-        .then((r) => { if (alive) { setResults(r); setLoaded(key) } })
-        .catch(() => { if (alive) { setResults([]); setLoaded(key) } })
-    }, 200)
-    return () => { alive = false; clearTimeout(timer) }
-  }, [key])
+  // 종목 목록은 한 번만 받고 타이핑마다 이 안에서 거른다
+  useEffect(() => { oa.tickers().then(setList).catch(() => {}) }, [])
 
-  const show = !!key && open && loaded === key
+  const results = useMemo(() => matchTickers(list, aliases, key), [list, key])
+  const show = !!key && open
   const first = results[0]
 
   return <form className="search" role="search" onSubmit={(event) => {
