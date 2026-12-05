@@ -65,9 +65,31 @@ function Search() {
   </form>
 }
 
+// 계정 메뉴를 열 때마다 확인 체크와 오류를 새로 시작하도록 메뉴 안에서만 산다
+function Withdraw({ onDone }: { onDone: () => void }) {
+  const [agreed, setAgreed] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  return <details>
+    <summary>회원 탈퇴</summary>
+    <div className="field">
+      <p className="sub">계정이 삭제되고 되돌릴 수 없습니다. 다시 쓰려면 새로 가입해야 합니다.</p>
+      <label className="row" style={{ minHeight: 44 }}>
+        <input type="checkbox" checked={agreed} onChange={(event) => setAgreed(event.target.checked)} />
+        되돌릴 수 없다는 것을 확인했습니다
+      </label>
+      <button type="button" className="btn" disabled={!agreed} style={agreed ? { background: 'var(--red)' } : undefined}
+        onClick={() => api.withdraw().then(onDone, (e: Error) => setError(e.message))}>탈퇴하기</button>
+      {error && <p className="err" role="alert">{error}</p>}
+    </div>
+  </details>
+}
+
 function Account() {
   const [open, setOpen] = useState(false)
   const navigate = useNavigate()
+  const email = tokens.email()
+  // 로그인이 필요한 화면(판단 기록)에 남지 않게 오늘 시장으로 보낸다
+  const leave = () => { tokens.clear(); setOpen(false); navigate('/') }
   const outer = useRef<HTMLDivElement>(null)
   const trigger = useRef<HTMLButtonElement>(null)
   const firstItem = useRef<HTMLButtonElement>(null)
@@ -104,10 +126,14 @@ function Account() {
       <section className="account-panel card" id="account-panel" aria-label={t('account.label')}>
         <h2><Message id="account.label" /></h2>
         {tokens.access()
-          // 서버 로그아웃이 실패해도 이 기기에서는 로그아웃한다
-          ? <button ref={firstItem} type="button" className="btn btn-weak" onClick={() => {
-            api.logout().catch(() => {}).finally(() => { tokens.clear(); navigate('/login') })
-          }}><Message id="action.logout" /></button>
+          ? <>
+            {email && <p className="sub">{email}</p>}
+            {/* 서버 로그아웃이 실패해도 이 기기에서는 로그아웃한다 */}
+            <button ref={firstItem} type="button" className="btn btn-weak" onClick={() => { api.logout().catch(() => {}).finally(leave) }}>
+              <Message id="action.logout" />
+            </button>
+            <Withdraw onDone={leave} />
+          </>
           : <Link className="btn btn-weak" to="/login" onClick={() => setOpen(false)}><Message id="action.login" /></Link>}
         <button type="button" className="plain-action" onClick={() => { setOpen(false); trigger.current?.focus() }}><Message id="action.close" /></button>
       </section>

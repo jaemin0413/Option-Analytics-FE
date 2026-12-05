@@ -1,26 +1,40 @@
-import { useState, type FormEvent } from 'react'
-import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
-import { api, tokens } from '../api'
+import { useEffect, useState, type FormEvent } from 'react'
+import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
+import { api, oa, tokens } from '../api'
+import { Message } from '../components/Content'
 
-export function Login() {
-  const joined = (useLocation().state as { joined?: string } | null)?.joined
+const kstTime = (iso: string) => new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(iso))
+
+export function Auth({ signup = false }: { signup?: boolean }) {
   const [params] = useSearchParams()
+  const joined = (useLocation().state as { joined?: string } | null)?.joined
+  const navigate = useNavigate()
+  // 주소창에서 온 값이라 로그인이 필요한 판단 기록 경로만 받는다
+  const next = params.get('next')
+  const destination = next === '/journal' || next?.startsWith('/journal?') ? next : '/'
+  const authLink = (path: string) => path + (destination === '/' ? '' : '?next=' + encodeURIComponent(destination))
   const [email, setEmail] = useState(joined ?? '')
   const [password, setPassword] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
-  const navigate = useNavigate()
+  // 발표 시각은 응답에서 읽는다. 못 받으면 그 줄만 뺀다
+  const [publishAt, setPublishAt] = useState<string | null>(null)
+  useEffect(() => { oa.dashboard().then(d => setPublishAt(d.publication.nextPublishAt), () => {}) }, [])
+
+  if (tokens.access()) return <Navigate to={destination} replace />
 
   async function submit(e: FormEvent) {
     e.preventDefault()
     setBusy(true)
     setError(null)
     try {
-      tokens.save(await api.login(email, password))
-      localStorage.setItem('email', email)
-      // 주소창에서 온 값이라 앱 안 경로('/'로 시작, '//' 아님)만 받는다
-      const next = params.get('next')
-      navigate(next?.startsWith('/') && !next.startsWith('//') ? next : '/')
+      if (signup) {
+        await api.signUp(email, password)
+        navigate(authLink('/login'), { state: { joined: email } })
+      } else {
+        await api.login(email, password)
+        navigate(destination, { replace: true })
+      }
     } catch (err) {
       setError((err as Error).message)
     } finally {
@@ -28,78 +42,38 @@ export function Login() {
     }
   }
 
-  return (
-    <div className="auth">
-      <title>로그인 · Option</title>
-      <div className="auth-inner">
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-          <h1 style={{ fontSize: 34, lineHeight: 1.15 }}>Option</h1>
-          <p className="sub" style={{ fontSize: 16 }}>장 전과 장 후, 하루 두 번 여는 옵션 참고 도구</p>
+  const id = signup ? 'signup' : 'login'
+  return <main className="auth">
+    <title>{(signup ? '회원가입' : '로그인') + ' · OA'}</title>
+    <div className="auth-inner">
+      <div className="intro">
+        <h1>OA</h1>
+        <p><Message id="auth.overview" /></p>
+        {publishAt && <p className="sub"><Message id="auth.schedule" vars={{ time: kstTime(publishAt) }} /></p>}
+      </div>
+      <form className="card auth-actions" aria-labelledby={id + '-title'} onSubmit={submit}>
+        <h2 id={id + '-title'}><Message id={signup ? 'action.signup' : 'action.login'} /></h2>
+        {joined && !signup && <p role="status" className="muted">가입했습니다. 로그인해 주세요.</p>}
+        <div className="field">
+          <label htmlFor={id + '-email'}>이메일</label>
+          <input id={id + '-email'} className="input" type="email" autoComplete="email" placeholder="you@example.com" required maxLength={255}
+            value={email} onChange={(e) => setEmail(e.target.value)} />
         </div>
-        <form className="card" onSubmit={submit}>
-          {joined && <p role="status" className="muted">가입했습니다. 로그인해 주세요.</p>}
-          <div className="field">
-            <label htmlFor="login-email">이메일</label>
-            <input id="login-email" className="input" type="email" autoComplete="email" placeholder="you@example.com" required value={email} onChange={(e) => setEmail(e.target.value)} />
-          </div>
-          <div className="field">
-            <label htmlFor="login-password">비밀번호</label>
-            <input id="login-password" className="input" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
-          </div>
-          {error && <p className="err" role="alert">{error}</p>}
-          <button type="submit" className="btn" disabled={busy}>로그인</button>
-        </form>
-        <p className="sub" style={{ textAlign: 'center', fontSize: 15 }}>
-          계정이 없다면 <Link to="/sign-up" style={{ fontWeight: 700, display: 'inline-block', padding: '12px 4px' }}>회원가입</Link>
-        </p>
-      </div>
+        <div className="field">
+          <label htmlFor={id + '-password'}>비밀번호</label>
+          {/* 길이 제한은 가입에만 둔다. 로그인은 서버가 판정한다 */}
+          <input id={id + '-password'} className="input" type="password" autoComplete={signup ? 'new-password' : 'current-password'} required
+            aria-describedby={signup ? 'signup-password-hint' : undefined} minLength={signup ? 8 : undefined} maxLength={signup ? 64 : undefined}
+            value={password} onChange={(e) => setPassword(e.target.value)} />
+          {signup && <span id="signup-password-hint" className="small">8자 이상 64자 이하</span>}
+        </div>
+        {error && <p className="err" role="alert">{error}</p>}
+        <button type="submit" className="btn" disabled={busy}><Message id={signup ? 'action.signup' : 'action.login'} /></button>
+        <Link className="btn btn-weak" to="/"><Message id="action.explore" /></Link>
+      </form>
+      <Link className="action-link" to={authLink(signup ? '/login' : '/sign-up')}>
+        <Message id={signup ? 'action.login' : 'action.signup'} />
+      </Link>
     </div>
-  )
-}
-
-export function SignUp() {
-  const [email, setEmail] = useState('')
-  const [password, setPassword] = useState('')
-  const [error, setError] = useState<string | null>(null)
-  const [busy, setBusy] = useState(false)
-  const navigate = useNavigate()
-
-  async function submit(e: FormEvent) {
-    e.preventDefault()
-    setBusy(true)
-    setError(null)
-    try {
-      await api.signUp(email, password)
-      navigate('/login', { state: { joined: email } })
-    } catch (err) {
-      setError((err as Error).message)
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  return (
-    <div className="auth">
-      <title>회원가입 · Option</title>
-      <div className="auth-inner">
-        <h1 style={{ fontSize: 28 }}>회원가입</h1>
-        <form className="card" onSubmit={submit}>
-          <div className="field">
-            <label htmlFor="signup-email">이메일</label>
-            <input id="signup-email" className="input" type="email" autoComplete="email" placeholder="you@example.com" required maxLength={255} value={email} onChange={(e) => setEmail(e.target.value)} />
-          </div>
-          <div className="field">
-            <label htmlFor="signup-password">비밀번호</label>
-            <input id="signup-password" className="input" type="password" autoComplete="new-password" aria-describedby="signup-password-hint" required minLength={8} maxLength={64} value={password} onChange={(e) => setPassword(e.target.value)} />
-            <span id="signup-password-hint" className="small">8자 이상 64자 이하</span>
-          </div>
-          {error && <p className="err" role="alert">{error}</p>}
-          <button type="submit" className="btn" disabled={busy}>가입하기</button>
-        </form>
-        <p className="sub" style={{ textAlign: 'center', fontSize: 15 }}>
-          이미 계정이 있다면 <Link to="/login" style={{ fontWeight: 700, display: 'inline-block', padding: '12px 4px' }}>로그인</Link>
-        </p>
-      </div>
-    </div>
-  )
+  </main>
 }

@@ -52,11 +52,14 @@ export class ApiError extends Error {
 
 const ACCESS = 'accessToken'
 const REFRESH = 'refreshToken'
+const EMAIL = 'email'
 
 // shortcut: 토큰을 localStorage에 둔다. XSS에 약하니 배포 전에 httpOnly 쿠키로 바꿀지 정한다
 export const tokens = {
   access: () => localStorage.getItem(ACCESS),
   refresh: () => localStorage.getItem(REFRESH),
+  // 토큰에 이메일이 없어서 로그인할 때 적어 둔 값을 계정 메뉴에 보여준다
+  email: () => localStorage.getItem(EMAIL),
   save(t: { accessToken: string; refreshToken: string }) {
     localStorage.setItem(ACCESS, t.accessToken)
     localStorage.setItem(REFRESH, t.refreshToken)
@@ -64,13 +67,17 @@ export const tokens = {
   clear() {
     localStorage.removeItem(ACCESS)
     localStorage.removeItem(REFRESH)
+    localStorage.removeItem(EMAIL)
   },
 }
+
+// 로그인이 필요한 건 판단 기록과 계정 요청뿐이다. 공개 GET에 만료 토큰이 붙으면 백엔드가 공개 경로도 401을 내서 아예 안 붙인다
+const needsLogin = (method: string, path: string) => method !== 'GET' || path.startsWith('/api/journals')
 
 async function send<T>(method: string, path: string, body?: unknown): Promise<T> {
   const headers: Record<string, string> = {}
   if (body !== undefined) headers['Content-Type'] = 'application/json'
-  const access = tokens.access()
+  const access = needsLogin(method, path) && tokens.access()
   if (access) headers.Authorization = `Bearer ${access}`
 
   let res: Response
@@ -112,16 +119,21 @@ async function reissue(): Promise<boolean> {
 export async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
   // 백엔드 없이 화면을 띄울 때(F3). 배포 빌드는 DEV가 false라 fixtures가 묶음에서 빠진다
   if (import.meta.env.DEV && import.meta.env.VITE_FIXTURE && (method === 'GET' || method === 'PUT')) {
-    const data = (await import('./fixtures')).fixture(import.meta.env.VITE_FIXTURE, method, path, body)
-    if (data === undefined) throw new ApiError(404, 'FIXTURE', `고정 응답이 없습니다(VITE_FIXTURE=${import.meta.env.VITE_FIXTURE}): ${method} ${path}`)
+    // 주소의 ?fixture=<상태>가 VITE_FIXTURE를 덮는다. 앱 안 링크는 쿼리를 안 넘겨서 같은 탭에선 기억해 둔다
+    const query = new URLSearchParams(window.location.search).get('fixture')
+    if (query) sessionStorage.setItem('fixture', query)
+    const state = sessionStorage.getItem('fixture') ?? import.meta.env.VITE_FIXTURE
+    const data = (await import('./fixtures')).fixture(state, method, path, body)
+    if (data === undefined) throw new ApiError(404, 'FIXTURE', `고정 응답이 없습니다(fixture=${state}): ${method} ${path}`)
     return data as T
   }
   try {
     return await send<T>(method, path, body)
   } catch (e) {
-    if (!(e instanceof ApiError) || e.status !== 401) throw e
+    if (!(e instanceof ApiError) || e.status !== 401 || !needsLogin(method, path)) throw e
     reissuing ??= reissue().finally(() => { reissuing = null })
     if (!(await reissuing)) {
+      if (!path.startsWith('/api/journals')) throw e
       const next = window.location.pathname.slice(import.meta.env.BASE_URL.length - 1) + window.location.search
       window.location.href = `${import.meta.env.BASE_URL}login${next === '/' ? '' : `?next=${encodeURIComponent(next)}`}`
       throw e
@@ -131,7 +143,10 @@ export async function request<T>(method: string, path: string, body?: unknown): 
 }
 
 export const api = {
-  login: (email: string, password: string) => send<{ accessToken: string; refreshToken: string }>('POST', '/api/auth/login', { email, password }),
+  login: async (email: string, password: string) => {
+    tokens.save(await send('POST', '/api/auth/login', { email, password }))
+    localStorage.setItem(EMAIL, email)
+  },
   signUp: (email: string, password: string) => send<void>('POST', '/api/auth/sign-up', { email, password }),
   logout: () => request<void>('POST', '/api/auth/logout'),
   withdraw: () => request<void>('DELETE', '/api/auth/withdraw'),

@@ -8,6 +8,8 @@ import * as earnings from './earnings'
 import * as pending from './pending'
 import * as early from './early'
 import * as prepublish from './prepublish'
+import * as verdicts from './verdicts'
+import * as afterClose from './afterClose'
 
 type FixtureSet = Partial<{
   dashboard: Dashboard
@@ -19,7 +21,7 @@ type FixtureSet = Partial<{
   tickers: TickerItem[]
 }>
 // reference는 no-options와 같은 파일이다(NVDA가 5/8 참고값).
-const states: Record<string, FixtureSet> = { normal, 'no-options': noOptions, reference: noOptions, cpi, earnings, pending, early, prepublish }
+const states: Record<string, FixtureSet> = { normal, 'no-options': noOptions, reference: noOptions, cpi, earnings, pending, early, prepublish, verdicts, afterClose }
 const fallback: Required<FixtureSet> = normal
 
 // 없으면 undefined. api.ts가 404로 바꾼다.
