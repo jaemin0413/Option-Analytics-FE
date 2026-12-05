@@ -57,7 +57,7 @@ export function Journal() {
   const [params] = useSearchParams()
   const [symbol, setSymbol] = useState((params.get('symbol') ?? 'SPY').toUpperCase())
   const [list, setList] = useState<JournalEntry[]>([])
-  const [info, setInfo] = useState<{ target: string; closed: string | null } | null>(null)
+  const [info, setInfo] = useState<{ target: string | null; closed: string | null } | null>(null)
   const [draft, setDraft] = useState<{ one: Direction | null; five: Direction | null; memo: string } | null>(null)
   const [saved, setSaved] = useState(false), [error, setError] = useState<string | null>(null), [invalid, setInvalid] = useState(false), [busy, setBusy] = useState(false)
   const [, redraw] = useState(0)
@@ -129,7 +129,7 @@ export function Journal() {
           <button key={value} type="button" className={copyId[value]} aria-pressed={(horizon === 'one' ? one : five) === value} onClick={() => update({ [horizon]: value })}><Choice value={value} /></button>)}</div></fieldset>)}
         <label className="field"><Message id="journal.memo" /><textarea className="input" rows={2} maxLength={MEMO_LIMIT} disabled={locked} value={memo} onChange={event => update({ memo: event.target.value })} /></label>
         {error && info && <p className="err" role="alert">{error}</p>}
-        <button className="btn" type="submit" disabled={locked || busy || !info || one == null || five == null || !symbol.trim()}><Message id="action.save" /></button>{saved && <p role="status"><Message id="journal.saved" /></p>}
+        <button className="btn" type="submit" disabled={locked || busy || !target || one == null || five == null || !symbol.trim()}><Message id="action.save" /></button>{saved && <p role="status"><Message id="journal.saved" /></p>}
       </form>{today.map(entry => <section className="card" key={entry.symbol}><div className="row spread"><b>{entry.symbol}</b><Message id="journal.saved" /></div>
         {entry.appJudgment ? <Snapshot value={entry.appJudgment} /> : <p className="small"><Message id="journal.appPending" /></p>}
         {!locked && <button type="button" className="plain-action" onClick={() => { select(entry.symbol); document.querySelector<HTMLInputElement>('.journal-page input')?.focus() }}><Message id="action.journal.edit" /></button>}</section>)}</div>

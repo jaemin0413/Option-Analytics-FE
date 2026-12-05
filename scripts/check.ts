@@ -4,6 +4,7 @@ import { copy, type CopyKey } from '../src/copy'
 import { changedCategories, scorePosition, valueText } from '../src/ta/presentation'
 import { matchTickers } from '../src/ta/labels'
 import { mergeLevels } from '../src/ta/chart'
+import { previousWeekday } from '../src/format'
 import { dashboardExample } from '../src/types/api.examples'
 import type { CategoryValue, GradeId } from '../src/types/api'
 
@@ -24,6 +25,9 @@ check(scorePosition({ score: 100, grade: 'REFERENCE' }) === null, 'no official d
 
 check(mergeLevels([{price:100,kinds:['put']},{price:100.5,kinds:['pain']}]).length===1,'merge within 0.5 percent')
 check(mergeLevels([{price:100,kinds:['put']},{price:100.51,kinds:['pain']}]).length===2,'distinct outside 0.5 percent')
+
+// 등급 변화 비교일 안내(정한 것 24): 월요일 앞은 금요일
+check(previousWeekday('2026-12-01') === '2026-11-30' && previousWeekday('2026-11-30') === '2026-11-27', 'previous weekday skips weekend')
 
 for (const value of [.04999,.05001,-.04999,-.05001]) check(Math.sign(Number(valueText({id:'cmf',value}))-Math.sign(value)*.05)===Math.sign(value-Math.sign(value)*.05),'CMF threshold precision')
 

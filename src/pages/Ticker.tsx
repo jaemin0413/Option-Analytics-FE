@@ -11,7 +11,6 @@ import { defaultIndicator, type ChartView } from '../ta/rules'
 import type { CategoryId, IndicatorId, TickerDetail } from '../types/api'
 
 const NONE: ChartView = { lens: null, indicator: null }
-const dollar = (v: number | null) => v == null ? '—' : usd(v)
 
 function Detail({ symbol, data }: { symbol: string; data: TickerDetail }) {
   const [view, setView] = useState<ChartView>(NONE)
@@ -34,7 +33,7 @@ function Detail({ symbol, data }: { symbol: string; data: TickerDetail }) {
       <div className="mobile-categories"><Categories data={data} view={view} onLens={selectLens} onIndicator={selectIndicator} /></div>
       <div className="ticker-options"><details><summary><Message id="options.detail" /></summary><Heading title={<Message id="options.detail" />} tip="options" />
         {o ? <><div className="option-tiles">{([
-          ['options.put', dollar(o.put)], ['options.pain', dollar(o.pain)], ['options.call', dollar(o.call)],
+          ['options.put', usd(o.put)], ['options.pain', usd(o.pain)], ['options.call', usd(o.call)],
           ['options.regime', <Message id={o.gex == null ? 'indicator.missing' : o.gex >= 0 ? 'options.positive' : 'options.negative'} />],
         ] as const).map(([label, value]) => <div className="card" key={label}><Message id={label} /><b>{value}</b></div>)}</div>
           <p className="small"><Message id="options.secondary" vars={{ pcr: o.pcrRank ?? '—', iv: o.ivRank ?? '—' }} /></p></>
@@ -46,11 +45,11 @@ function Detail({ symbol, data }: { symbol: string; data: TickerDetail }) {
 
 export function Ticker() {
   const { symbol = '' } = useParams()
-  // 404(없는 종목)는 오류 문구 대신 안내 화면으로 보낸다
-  const { data, error } = useLoad(() => oa.ticker(symbol).then(d => ({ d })).catch(e => e instanceof ApiError && e.status === 404 ? { d: null } : Promise.reject(e)), [symbol])
+  // 404는 오류 문구 대신 안내 화면으로 보낸다. M001은 공개 발표가 아직 없는 것, 그 밖(M003)은 없는 종목
+  const { data, error } = useLoad(() => oa.ticker(symbol).then(d => ({ d, empty: false })).catch(e => e instanceof ApiError && e.status === 404 ? { d: null, empty: e.code === 'M001' } : Promise.reject(e)), [symbol])
   if (error) return <section className="card"><h1>{symbol.toUpperCase()}</h1><p className="err"><Message id="load.error" vars={{ message: error }} /></p></section>
   if (!data) return <section className="card"><h1>{symbol.toUpperCase()}</h1><p className="muted"><Message id="load.pending" /></p></section>
-  if (!data.d) return <section className="card"><h1>{symbol.toUpperCase()}</h1><Message id="ticker.unknown" /><Link to="/"><Message id="action.dashboard" /></Link></section>
+  if (!data.d) return <section className="card"><h1>{symbol.toUpperCase()}</h1><Message id={data.empty ? 'dashboard.empty' : 'ticker.unknown'} /><Link to="/"><Message id="action.dashboard" /></Link></section>
   // key: 종목이 바뀌면 렌즈 선택도 처음으로
   return <Detail key={data.d.analysis.symbol} symbol={symbol} data={data.d} />
 }

@@ -31,7 +31,7 @@ export const tokens = {
   },
 }
 
-// 로그인이 필요한 건 판단 기록과 계정 요청뿐이다. 공개 GET에 만료 토큰이 붙으면 백엔드가 공개 경로도 401을 내서 아예 안 붙인다
+// 로그인이 필요한 건 판단 기록과 계정 요청뿐이다. 공개 GET은 토큰이 만료되거나 잘못돼도 200이라 토큰을 붙이지 않는다(API.md 공통)
 const needsLogin = (method: string, path: string) => method !== 'GET' || path.startsWith('/api/journals')
 
 async function send<T>(method: string, path: string, body?: unknown): Promise<T> {

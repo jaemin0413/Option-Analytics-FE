@@ -29,4 +29,12 @@ export function marketOpenKst(iso: string): { at: Date; label: string } {
   return { at, label }
 }
 
-export const usd = (value: number) => '$' + num(value)
+export const usd = (value: number | null) => value == null ? '—' : '$' + num(value)
+
+// 'YYYY-MM-DD' 바로 앞 평일.
+// shortcut: 휴장일 달력이 없어 주말만 건너뛴다. 휴장 다음 날엔 바로 앞 거래일이어도 다르게 나온다. 달력이 응답에 오면 바꾼다
+export function previousWeekday(iso: string): string {
+  const at = new Date(iso + 'T00:00:00Z')
+  do at.setUTCDate(at.getUTCDate() - 1); while (at.getUTCDay() === 0 || at.getUTCDay() === 6)
+  return at.toISOString().slice(0, 10)
+}

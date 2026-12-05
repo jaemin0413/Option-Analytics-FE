@@ -47,7 +47,8 @@ function Report({ data, horizon }: { data: HitRates; horizon: number }) {
     { id: 'baseline.up', label: t('baseline.up'), rate: data.baseline, ic: null },
     { id: 'baseline.prior', label: t('baseline.prior'), rate: data.prior, ic: null },
     { id: 'baseline.trend', label: t('baseline.trend'), rate: data.trend, ic: null },
-    { id: 'raw', label: t('verify.raw'), rate: data.rawRate, ic: data.rawIc },
+    // 일정 계수는 방향을 바꾸지 않아 원점수 적중률은 종합과 같다. 원점수는 순위 상관만 본다(API.md 정한 것 20)
+    { id: 'raw', label: t('verify.raw'), rate: null, ic: data.rawIc },
   ].map(row => ({ ...row, count: data.scored, unavailable: false, displayOnly: false }))
   const maxPain = data.maxPain
   return <>
@@ -75,14 +76,14 @@ function Report({ data, horizon }: { data: HitRates; horizon: number }) {
       </div> })}
     </section>
     {/* 범위는 기간 필터와 상관없이 다음 거래일·주간 둘을 늘 받고, 줄마다 자기 평가 기간과 건수를 단다 */}
-    <section className="card" id="verify-range"><Heading title={<Message id="verify.range" />} /><p className="small"><Message id="verify.range.note" /></p>
+    <section className="card" id="verify-range"><Heading title={<Message id="verify.range" />} /><p className="small"><Message id="verify.range.note" /></p><p className="small"><Message id="verify.filterFree" /></p>
       {(['day', 'week'] as const).map(id => { const range = data.ranges[id]; return <Fragment key={id}>
         <p><Message id="verify.range.coverage" vars={{ period: id === 'week' ? t('verify.weekly') : t('verify.period', { days: 1 }), rate: percentage(range.rate), baseline: percentage(range.rvRate) }} /></p>
         <p className="small"><Message id="verify.range.width" vars={{ width: distance(range.width), baseline: distance(range.rvWidth) }} /></p>
         <p className="small">{dates(range.since, range.until)} · {number(range.count)}건</p>
       </Fragment> })}
     </section>
-    <section className="card" id="verify-distance"><Heading title={<Message id="verify.distance" />} /><p className="small"><Message id="verify.distance.note" /></p>
+    <section className="card" id="verify-distance"><Heading title={<Message id="verify.distance" />} /><p className="small"><Message id="verify.distance.note" /></p><p className="small"><Message id="verify.filterFree" /></p>
       {!maxPain ? <p><Message id="verify.unavailable" /></p> : <><p className="distance-values"><Message id="verify.distance.values" vars={{ distance: distance(maxPain.distance), baseline: distance(maxPain.closeDistance) }} /></p><p className="small"><Message id="verify.distance.count" vars={{ count: number(maxPain.count), distance: distance(maxPain.strikeDistance), strikes: number(maxPain.strikeCount) }} /></p><p className="small">{dates(maxPain.since, maxPain.until)}</p></>}
     </section>
     <section className="card" id="verify-comparison"><Heading title={<Message id="verify.comparison" />} tip="verification" /><p className="small"><Message id="verify.comparison.note" /></p><p className="small"><Message id="verify.ic.note" /></p>

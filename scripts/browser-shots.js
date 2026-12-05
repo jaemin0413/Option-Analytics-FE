@@ -1,5 +1,5 @@
 async (page) => {
-  // 네 페이지(normal)와 afterClose 오늘 시장, verdicts 과거 성적을 통째로 찍는다
+  // 네 페이지(normal)와 afterClose·no-options(폭·위험도 없음)·cpi(비교일 안내) 오늘 시장, verdicts·early 과거 성적을 통째로 찍는다
   const base='http://localhost:5190/option',shots='../docs/ta-redesign/frontend-shots/'
   const width=page.viewportSize().width,checks=[],failures=[],errors=[]
   page.setDefaultTimeout(12000);page.on('pageerror',e=>errors.push(e.message))
@@ -25,6 +25,9 @@ async (page) => {
     await page.evaluate(()=>localStorage.removeItem('accessToken'))
     await shoot('dashboard-afterClose','/?fixture=afterClose')
     await shoot('hit-rates-verdicts','/hit-rates?fixture=verdicts')
+    await shoot('dashboard-no-options','/?fixture=no-options')
+    await shoot('dashboard-cpi','/?fixture=cpi')
+    await shoot('hit-rates-early','/hit-rates?fixture=early')
   } catch(error) {failures.push({name:'shot exception',detail:String(error)})}
   check(errors.length===0,width+' no runtime errors',errors)
   return {status:failures.length?'FAIL':'PASS',checks,failures,errors}

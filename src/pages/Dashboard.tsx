@@ -4,7 +4,7 @@ import { ApiError, oa } from '../api'
 import { CategoryStrip, Grade, Summary } from '../components/Assessment'
 import { Heading, Message } from '../components/Content'
 import { t } from '../copy'
-import { day, num, signed, usd } from '../format'
+import { day, num, previousWeekday, signed, usd } from '../format'
 import { copyId, nameOf } from '../ta/labels'
 import { changedCategories } from '../ta/presentation'
 import { useLoad } from '../useLoad'
@@ -54,7 +54,7 @@ function Market({ data }: { data: Data }) {
       <div className="result-grid">{results.map(r => <article className="card" key={r.horizon}><Message id={r.horizon === 1 ? 'result.one' : 'result.five'} />
         <b>SPY <Message id="result.judgment" vars={{ when: t(r.horizon === 1 ? 'result.yesterday' : 'result.fiveAgo'), grade: t(`grade.${copyId[r.grade]}`), score: signed(r.score, 1), change: signed(r.actualReturn), outcome: outcomeCopy(r.outcome) }} /></b>
         <small>{r.baseSession} → {r.targetSession.slice(5)}</small></article>)}</div>
-      <p className="small"><Message id="result.next" vars={{ time: kstTime(publication.nextPublishAt) }} /></p></section>}
+      {publication.nextPublishAt && <p className="small"><Message id="result.next" vars={{ time: kstTime(publication.nextPublishAt) }} /></p>}</section>}
     <section className="card market-hero"><Summary data={spy} target={publication.targetSession5} /><div className="summary-actions">
       <Link className="btn btn-weak" to={'/ticker/' + spy.symbol}><Message id="action.ticker" vars={{ symbol: spy.symbol }} /></Link>
       <Link className="btn" to={'/journal?symbol=' + spy.symbol}><Message id="action.journal" /></Link></div></section>
@@ -63,6 +63,8 @@ function Market({ data }: { data: Data }) {
     </Link>)}</section>
     <section className="changes-section"><Heading title={<Message id="changes" />} tip="changes" />
       <p className="small"><Message id="changes.hint" /></p>
+      {/* 하루가 빠지면 그 앞 발표와 비교된다(API.md 정한 것 24) */}
+      {data.changesSince && data.changesSince !== previousWeekday(publication.baseSession) && <p className="small"><Message id="changes.since" vars={{ date: day(data.changesSince) }} /></p>}
       <div className="chips">{(['all', 'index', 'sector', 'stock', 'etf'] as const).map(id => <button key={id} type="button" aria-pressed={group === id} onClick={() => { setGroup(id); setAll(false) }}><Message id={`group.${id}`} /></button>)}</div>
       {!filtered.length && <p className="empty"><Message id="changes.empty" /></p>}
       {(all ? filtered : filtered.slice(0, 5)).map(item => <Link className="change-row card" key={item.symbol} to={'/ticker/' + item.symbol}>
@@ -84,8 +86,8 @@ function Market({ data }: { data: Data }) {
       <section className="card"><Heading title={<Message id="sentiment" />} tip="sentiment" />{sentiment ? <>
         <div className="row"><b className="big">{sentiment.value.toFixed(2)}<span className="small"> /100</span></b><Message id={`sentiment.${copyId[sentiment.rating]}`} /></div>
         <div className="sentiment-bar"><i style={{ left: sentiment.value + '%' }} /></div><details><summary><Message id="action.sentiment" /></summary><Message id="sentiment.source" vars={{ date: sentiment.date }} /></details>
-      </> : <b className="big">—</b>}</section>
-      <section className="card"><Heading title={<Message id="breadth" />} tip="breadth" /><b className="big">{breadth ? breadth.value.toFixed(0) + '%' : '—'}</b></section>
+      </> : <b className="big"><Message id="indicator.missing" /></b>}</section>
+      <section className="card"><Heading title={<Message id="breadth" />} tip="breadth" /><b className="big">{breadth ? breadth.value.toFixed(0) + '%' : <Message id="indicator.missing" />}</b></section>
       <section className="card"><Heading title={<Message id="calendar" />} tip="event" />{data.events.map(e => <div className="calendar-row" key={e.date + e.type}><time>{day(e.date)}</time><Message id={`event.${copyId[e.type]}`} /></div>)}</section></div>
     <section className="sector-section"><Heading title={<Message id="sectors" />} tip="sectors" /><div className="sector-strip">{data.sectors.map(item => <Link key={item.symbol} className={'card ' + (item.grade === 'NEUTRAL' || item.grade === 'REFERENCE' ? '' : item.score > 0 ? 'positive' : 'negative')} to={'/ticker/' + item.symbol}>
       <b>{item.symbol}</b><span>{nameOf(item)}</span><strong>{signed(item.score, 1)}</strong></Link>)}</div></section>

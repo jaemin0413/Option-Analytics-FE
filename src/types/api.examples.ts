@@ -93,6 +93,7 @@ export const dashboardExample = {
       },
     },
   ],
+  changesSince: '2026-11-30',
   results: [
     { horizon: 1, baseSession: '2026-11-30', targetSession: '2026-12-01', grade: 'UP', score: 7.9, actualReturn: 0.39, outcome: 'HIT' },
     { horizon: 5, baseSession: '2026-11-23', targetSession: '2026-12-01', grade: 'NEUTRAL', score: 2.31, actualReturn: 1.12, outcome: 'NEUTRAL' },
@@ -174,6 +175,7 @@ export const tickerExample = {
     low: 713.86,
     high: 751.98,
     sigma: 19.06,
+    strikesExpiry: '2026-12-04',
     strikes: [
       { strike: 740, put: 2610, call: 19840 },
       { strike: 730, put: 6930, call: 8810 },
@@ -233,7 +235,6 @@ export const hitRatesExample = {
   baseline: 52.9,
   prior: 50.4,
   trend: 51.8,
-  rawRate: 53.1,
   ic: 0.031,
   rawIc: 0.029,
   directions: {
@@ -275,7 +276,6 @@ export const hitRatesExample = {
     { id: 'skew', count: 410, rate: 52.7, baseline: 53.1, ic: 0.006, unavailable: false, displayOnly: false, spyValue: 3.8 },
     { id: 'termContrarian', count: 85, rate: 55.3, baseline: 51.8, ic: null, unavailable: false, displayOnly: false, spyValue: 0.94 },
     { id: 'termMomentum', count: 85, rate: 44.7, baseline: 51.8, ic: null, unavailable: false, displayOnly: false, spyValue: 0.94 },
-    { id: 'oi', count: 0, rate: null, baseline: null, ic: null, unavailable: false, displayOnly: true, spyValue: 1.55 },
   ],
   ranges: {
     day: { since: '2026-10-27', until: '2026-11-30', count: 12720, rate: 71.2, rvRate: 68.5, width: 2.31, rvWidth: 2.18 },

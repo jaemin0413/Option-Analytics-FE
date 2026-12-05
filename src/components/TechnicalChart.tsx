@@ -16,6 +16,8 @@ export function TechnicalChart({ data, detail, view, onIndicator, clearLens }: {
   const host=useRef<HTMLDivElement>(null), overlay=useRef<SVGSVGElement>(null), ribbon=useRef<HTMLDivElement>(null), legend=useRef<HTMLDivElement>(null), runtime=useRef<Runtime|null>(null)
   const [period,setPeriod]=useState(126)
   const {lens,indicator}=view
+  // strikes를 센 주간 만기(API.md 2절). 행사가 잔고 머리에 붙인다
+  const expiry=detail.options?.strikesExpiry?t('chart.expiry',{date:`${Number(detail.options.strikesExpiry.slice(5,7))}/${Number(detail.options.strikesExpiry.slice(8,10))}`}):''
   const inventory=useMemo(()=>{const o=detail.options;return o?o.strikes.map(s=>({...s,kinds:(['put','call','pain'] as const).filter(k=>o[k]===s.strike)})):[]},[detail])
   const cloud=useMemo(()=>[...data.bars.map((bar,i)=>({time:bar.time,a:data.lines.spanA[i],b:data.lines.spanB[i]})),...data.ichimokuFuture],[data])
   const records=useMemo(()=>data.bars.map((bar,i)=>({time:bar.time,grade:data.stored.grade[i],score:data.stored.score[i],source:data.stored.source[i]})),[data])
@@ -76,7 +78,7 @@ export function TechnicalChart({ data, detail, view, onIndicator, clearLens }: {
     function volumeBars() {
       const volume=chart.addSeries(HistogramSeries,{priceLineVisible:false,lastValueVisible:false,priceScaleId:'volume'},1)
       volume.priceScale().applyOptions({scaleMargins:{top:.65,bottom:0}})
-      volume.setData(data.bars.map(b=>({time:b.time as Time,value:b.volume,color:b.close>=b.open?'#FFD4D6':'#C9E2FF'})))
+      volume.setData(data.bars.flatMap(b=>b.volume==null?[]:[{time:b.time as Time,value:b.volume,color:b.close>=b.open?'#FFD4D6':'#C9E2FF'}]))
       rt!.series.push(volume)
     }
     function macd() {const o=aux(s.macd.line);aux(s.macd.signal,'#bf8620');const hist=chart.addSeries(HistogramSeries,{priceLineVisible:false,lastValueVisible:false},1);hist.setData(s.macd.histogram.flatMap((value,i)=>value==null?[]:[{time:data.bars[i].time as Time,value,color:value>=0?'#FFD4D6':'#C9E2FF'}]));rt!.series.push(hist);return o}
@@ -177,6 +179,7 @@ export function TechnicalChart({ data, detail, view, onIndicator, clearLens }: {
       if(oscillator&&indicator==='squeeze'&&limits.length){const y=oscillator.priceToCoordinate(limits[0]),paneHeight=chart.panes()[1]?.getHeight()??0;if(y!=null)rect(0,height+Math.max(0,y),width,Math.max(0,paneHeight-y),'#F2F4F655')}
       if(inventory.length&&element.clientWidth>600){
         const max=Math.max(...inventory.flatMap(o=>[o.put,o.call])),center=width-43
+        if(expiry)node('text',{x:center,y:19,'text-anchor':'middle',fill:'#6B7684','font-size':9,class:'oi-expiry'},expiry)
         node('text',{x:center,y:30,'text-anchor':'middle',fill:'#6B7684','font-size':9,class:'oi-column'},t('chart.oiLegend'))
         for(const item of inventory){const y=candles.priceToCoordinate(item.strike);if(y==null||y<38||y>=height-8)continue
           const pw=item.put/max*38,cw=item.call/max*38;rect(center-pw,y-2,pw,4,lens==='positioning'?'#3182F6':'#90C2FF').classList.add('oi-mark');rect(center,y-2,cw,4,lens==='positioning'?'#F04452':'#FFB3B8').classList.add('oi-mark')
@@ -199,7 +202,7 @@ export function TechnicalChart({ data, detail, view, onIndicator, clearLens }: {
     // Auxiliary-axis widths settle during chart layout; restore the same time window afterwards.
     const restoreFrame=requestAnimationFrame(()=>{if(range)chart.timeScale().setVisibleLogicalRange(range);schedule()})
     return ()=>{cancelAnimationFrame(frame);cancelAnimationFrame(restoreFrame);observer.disconnect();chart.unsubscribeCrosshairMove(crosshair);chart.timeScale().unsubscribeVisibleLogicalRangeChange(schedule);element.removeEventListener('pointermove',drag);element.removeEventListener('pointerleave',resetLegend);element.removeEventListener('touchend',resetLegend);element.removeEventListener('wheel',schedule)}
-  },[data,detail,lens,indicator,isCloud,inventory,records,close,defaultLevels,cloud,cloudTop,cloudBottom,n,normalLegend,noData,selected])
+  },[data,detail,lens,indicator,isCloud,inventory,records,close,defaultLevels,cloud,cloudTop,cloudBottom,n,normalLegend,noData,selected,expiry])
   useEffect(()=>{
     const rt=runtime.current
     if(!rt)return
@@ -214,7 +217,7 @@ export function TechnicalChart({ data, detail, view, onIndicator, clearLens }: {
     {lens===null&&<div className="chart-key small">{defaultLevels.map((l,i)=><span key={l.price}>{i>0?' | ':''}{levelName(l,close)}</span>)}</div>}
     <div className="small chart-meaning"><Message id="chart.meaning" /><span className="chart-touch"> · <Message id="chart.touch" /></span></div>
     {lens&&<div className="small lens-caption"><Message id={noData?'indicator.missing':isCloud?cloudCaption:`lensCaption.${lens}`} />{isCloud&&<Tip topic="ichimoku" />}</div>}
-    {lens==='positioning'&&<section className="mobile-inventory"><h2><Message id="chart.inventory" /></h2><div className="inventory-heading"><Message id="options.put" /><Message id="options.call" /></div>{inventory.map((o,i)=>{const max=Math.max(...inventory.flatMap(v=>[v.put,v.call])),crossed=i>0&&inventory[i-1].strike>close&&o.strike<=close;return <div key={o.strike}>{crossed&&<div className="current-divider"><Message id="chart.current" /> {close.toFixed(2)}</div>}<button className="inventory-row" onClick={()=>{if(legend.current)legend.current.textContent=t('chart.oiValue',{strike:o.strike.toFixed(2),call:o.call.toLocaleString('en-US'),put:o.put.toLocaleString('en-US')})}}><span>{o.strike.toFixed(2)}</span><i className="put-bar" style={{width:`${o.put/max*100}%`}}/><i className="call-bar" style={{width:`${o.call/max*100}%`}}/><small>{o.kinds.map(k=>t(`level.${k}`)).join('·')}</small></button></div>})}{!inventory.length&&<Message id="options.missing" />}</section>}
+    {lens==='positioning'&&<section className="mobile-inventory"><h2><Message id="chart.inventory" />{expiry&&<small> · {expiry}</small>}</h2><div className="inventory-heading"><Message id="options.put" /><Message id="options.call" /></div>{inventory.map((o,i)=>{const max=Math.max(...inventory.flatMap(v=>[v.put,v.call])),crossed=i>0&&inventory[i-1].strike>close&&o.strike<=close;return <div key={o.strike}>{crossed&&<div className="current-divider"><Message id="chart.current" /> {close.toFixed(2)}</div>}<button className="inventory-row" onClick={()=>{if(legend.current)legend.current.textContent=t('chart.oiValue',{strike:o.strike.toFixed(2),call:o.call.toLocaleString('en-US'),put:o.put.toLocaleString('en-US')})}}><span>{o.strike.toFixed(2)}</span><i className="put-bar" style={{width:`${o.put/max*100}%`}}/><i className="call-bar" style={{width:`${o.call/max*100}%`}}/><small>{o.kinds.map(k=>t(`level.${k}`)).join('·')}</small></button></div>})}{!inventory.length&&<Message id="options.missing" />}</section>}
     <p className="chart-credit small"><a href="https://www.tradingview.com/" target="_blank" rel="noreferrer">TradingView</a> · Lightweight Charts™</p>
   </section>
 }

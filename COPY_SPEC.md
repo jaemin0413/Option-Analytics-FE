@@ -82,7 +82,6 @@ DECISIONS.md 고정 범주·부제·등급은 그대로 유지. 그 외 새 뜻�
 | eventFilter.all | 검증 이벤트 필터 | 일정 포함 전체 | — | 16 | 공통 제약 적용; 2단계 작성; 규칙 7·8 적용 |
 | eventFilter.excluded | 검증 이벤트 필터 | 일정 있는 기준일 제외 | — | 16 | 공통 제약 적용; 2단계 작성; 규칙 7·8 적용 |
 | eventFilter.only | 검증 이벤트 필터 | 일정 있는 기준일만 | — | 16 | 공통 제약 적용; 2단계 작성; 규칙 7·8 적용 |
-| experiment.oi | 검증 표 대상 | OI 풋콜비율 표시 전용 | — | 18 | 규칙 7·8; 종합 권유·확률 표현 금지 |
 | experiment.sentiment | 검증 표 대상 | 시장 심리 추세 실험 | — | 18 | 규칙 7·8; 종합 권유·확률 표현 금지 |
 | experiment.skew | 검증 표 대상 | 옵션 스큐 실험 | — | 18 | 규칙 7·8; 종합 권유·확률 표현 금지 |
 | filter.advanced | 공통 | 추가 필터 접힘 열기 | — | 12 | 규칙 7·8; 종합 권유·확률 표현 금지 |
@@ -450,3 +449,7 @@ DECISIONS.md 고정 범주·부제·등급은 그대로 유지. 그 외 새 뜻�
 | sentiment.greed | 오늘 시장 CNN 카드 | CNN 등급 GREED | — | 12 | 12-05 프론트 정리; 규칙 7·8 |
 | sentiment.extremeGreed | 오늘 시장 CNN 카드 | CNN 등급 EXTREME_GREED | — | 12 | 12-05 프론트 정리; 규칙 7·8 |
 | verify.ivUnavailable | 과거 성적 실험 규칙 표 | 백테스트에서 스큐·기간구조 평가 불가: 과거 옵션 IV가 없음(실수집분부터 쌓음) | — | 30 | 12-05 프론트 정리; 규칙 7·8 |
+| verify.grades.early | 과거 성적 등급별 카드 결론 | gradeVerdict EARLY: 뚜렷과 쪽이 같은 날 함께 있는 날이 20일 미만 | — | 40 | 12-05 API 변경(정한 것 12); 규칙 7·8 |
+| verify.filterFree | 과거 성적 예상 범위·맥스페인 거리 카드 | 참여 범주(valid)·엇갈림 여부(state) 필터가 이 카드에는 안 걸림 | — | 40 | 12-05 API 변경(정한 것 27); 필터 이름은 화면 칩 제목 그대로 |
+| changes.since | 오늘 시장 등급 변화 목록 | 비교한 발표의 기준일(changesSince)이 바로 앞 평일이 아닐 때만 | date | 25 | 12-05 API 변경(정한 것 24); 규칙 7·8 |
+| chart.expiry | 종목 차트 행사가 잔고 머리·모바일 잔고 제목 | strikes를 센 이번 주 만기(options.strikesExpiry) | date | 10 | 12-05 API 변경(정한 것 22); 날짜는 M/D |

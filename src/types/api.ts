@@ -21,10 +21,11 @@ export type Vote = -1 | -0.5 | 0 | 0.5 | 1
 export type Publication = {
   publicationId: number
   baseSession: string
-  targetSession: string
-  targetSession5: string
+  // 발표 달력에 다음 거래일이 없으면 null
+  targetSession: string | null
+  targetSession5: string | null
   publishedAt: string
-  nextPublishAt: string
+  nextPublishAt: string | null
   modelVersion: string
 }
 export type CategoryValue = { id: CategoryId; value: number | null }
@@ -41,7 +42,7 @@ export type Score = Judged & {
   calibration: string
   events: EventType[]
 }
-export type Summary = Score & { symbol: string; name: string | null; group: Group; close: number }
+export type Summary = Score & { symbol: string; name: string | null; group: Group; close: number | null }
 export type Indicator = { id: IndicatorId; value: number | null; extra: number | null; vote: Vote | null; displayOnly: boolean }
 
 // GET /api/dashboard
@@ -76,6 +77,8 @@ export type Dashboard = {
   indices: Summary[]
   sectors: Summary[]
   changes: GradeChange[]
+  // 등급 변화를 비교한 발표의 기준일. 비교할 발표가 없으면 null
+  changesSince: string | null
   results: Result[]
   sentiment: Sentiment | null
   breadth: Breadth | null
@@ -100,13 +103,15 @@ export type Options = {
   low: number | null
   high: number | null
   sigma: number | null
+  // strikes를 센 이번 주 만기 하나
+  strikesExpiry: string | null
   // 현재가 ±2σ 안의 행사가. 풋 벽·콜 벽·맥스페인 행사가는 범위 밖이어도 늘 들어 있다.
   strikes: Strike[]
 }
 export type TickerDetail = { publication: Publication; analysis: Summary; indicators: Indicator[]; options: Options | null }
 
 // GET /api/tickers/{symbol}/chart
-export type Bar = { time: string; open: number; high: number; low: number; close: number; volume: number }
+export type Bar = { time: string; open: number; high: number; low: number; close: number; volume: number | null }
 export type Series = (number | null)[]
 // 봉에서 다시 계산한 선. 키는 목업 calculate() 결과와 같고 volumeMa만 더했다.
 export type ChartLines = {
@@ -149,7 +154,7 @@ export type VerifyScope = {
   valid: 6 | 7 | 8 | null
   state: 'SPLIT' | 'ALIGNED' | null
 }
-export type ExperimentId = 'sentiment' | 'skew' | 'termContrarian' | 'termMomentum' | 'oi'
+export type ExperimentId = 'sentiment' | 'skew' | 'termContrarian' | 'termMomentum'
 export type DirectionStat = { count: number; hits: number; rate: number | null }
 export type GradeStat = { id: Exclude<GradeId, 'REFERENCE'>; count: number; hits: number | null; rate: number | null; value: number | null }
 export type StatRow = {
@@ -188,12 +193,11 @@ export type HitRates = {
   baseline: number | null
   prior: number | null
   trend: number | null
-  rawRate: number | null
   ic: number | null
   rawIc: number | null
   directions: { up: DirectionStat; down: DirectionStat }
   grades: GradeStat[]
-  gradeVerdict: 'EMPTY' | 'SIMILAR' | 'HIGHER' | 'LOWER'
+  gradeVerdict: 'EMPTY' | 'EARLY' | 'SIMILAR' | 'HIGHER' | 'LOWER'
   quintiles: { count: number; value: number | null }[]
   categories: StatRow[]
   indicators: StatRow[]
@@ -208,7 +212,7 @@ export type AppJudgment = Score & { publicationId: number; baseSession: string; 
 export type JournalEntry = {
   symbol: string
   targetSession: string
-  targetSession5: string
+  targetSession5: string | null
   direction: Direction
   direction5: Direction
   memo: string | null
@@ -218,7 +222,8 @@ export type JournalEntry = {
   hit5: boolean | null
   appJudgment: AppJudgment | null
 }
-export type Journals = { targetSession: string; targetSession5: string; closedSession: string | null; entries: JournalEntry[] }
+// 기록할 수 있는 세션이 없으면 targetSession이 null
+export type Journals = { targetSession: string | null; targetSession5: string | null; closedSession: string | null; entries: JournalEntry[] }
 export type JournalRequest = { symbol: string; targetSession: string; direction: Direction; direction5: Direction; memo: string | null }
 
 // GET /api/tickers?q=

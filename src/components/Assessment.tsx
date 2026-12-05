@@ -26,12 +26,12 @@ export function CategoryStrip({ data, active, onLens, mini = false }: { data: Pi
     return onLens ? <button key={c.id} style={style} className={side(c.value ?? 0)} aria-pressed={active === c.id} onClick={() => onLens(c.id)}>{content}</button> : <span key={c.id} style={style} className={side(c.value ?? 0)} title={`${t(`cat.${c.id}`)} ${c.value == null ? '—' : signed(c.value, 2)}`}>{mini ? arrow(c.value) : content}</span>
   })}</div>
 }
-// target: publication.targetSession5(5거래일 뒤 세션)
-export function Summary({ data, target, active, onLens }: { data: Score & { group: Group }; target: string; active?: CategoryId | null; onLens?: (id: CategoryId) => void }) {
+// target: publication.targetSession5(5거래일 뒤 세션). 없으면 날짜를 빼고 그린다
+export function Summary({ data, target, active, onLens }: { data: Score & { group: Group }; target: string | null; active?: CategoryId | null; onLens?: (id: CategoryId) => void }) {
   const position = scorePosition(data), same = data.score >= 0 ? data.up : data.down
   const majority = Math.floor(data.valid / 2) + 1, official = data.grade !== 'REFERENCE'
   return <section className="assessment">
-    <div className="score-line"><Grade data={data} /><span className="target-date"><Message id="summary.target" vars={{date:`${Number(target.slice(5,7))}/${Number(target.slice(8,10))}`}} /></span><Tip topic="composite" vars={{ raw: signed(data.raw, 1), factor: data.factor, score: signed(data.score, 1), valid: data.valid }} />
+    <div className="score-line"><Grade data={data} />{target && <span className="target-date"><Message id="summary.target" vars={{date:`${Number(target.slice(5,7))}/${Number(target.slice(8,10))}`}} /></span>}<Tip topic="composite" vars={{ raw: signed(data.raw, 1), factor: data.factor, score: signed(data.score, 1), valid: data.valid }} />
       {data.valid < 8 && <span className="badge warning">{data.valid}/8</span>}{!official && <span className="badge warning"><Message id="reference" /></span>}
       {data.split && <span className="badge warning"><Message id="split" /></span>}{data.events.filter(e=>e!=='EARNINGS'||data.group==='STOCK').map(e=><span className="badge warning" key={e}><Message id={`event.${e==='JOBS'?'jobsWeek':copyId[e]}`} /></span>)}</div>
     <div className="score-scale" data-grade={data.grade} data-position={position ?? ''}>
