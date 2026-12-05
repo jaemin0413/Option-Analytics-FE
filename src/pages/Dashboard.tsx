@@ -3,30 +3,18 @@ import { Link } from 'react-router-dom'
 import { ApiError, oa } from '../api'
 import { CategoryStrip, Grade, Summary } from '../components/Assessment'
 import { Heading, Message } from '../components/Content'
-import { t, type CopyKey } from '../copy'
+import { t } from '../copy'
 import { day, num, signed, usd } from '../format'
-import { copyId } from '../ta/labels'
+import { copyId, nameOf } from '../ta/labels'
 import { changedCategories } from '../ta/presentation'
 import { useLoad } from '../useLoad'
-import type { Dashboard as Data, Group, Result, RiskId, RiskReferenceId, RiskStage, Sentiment } from '../types/api'
+import type { Dashboard as Data, Group, Result, RiskId, RiskReferenceId, RiskStage } from '../types/api'
 
-// 공개 발표가 하나도 없으면(404 M001) 고장이 아니라 빈 상태라, 서버 문구를 데이터 자리로 돌려 조용히 보여 준다
+// 공개 발표가 하나도 없으면(404 M001) 고장이 아니라 빈 상태다
 const load = () => oa.dashboard().catch((e: unknown) => {
-  if (e instanceof ApiError && e.code === 'M001') return e.message
+  if (e instanceof ApiError && e.code === 'M001') return 'empty' as const
   throw e
 })
-
-// 목업의 짧은 이름. API는 영문 이름만 주고 섹터는 null도 온다.
-// shortcut: 이 화면에만 둔다. 종목 화면 제목도 짧은 이름을 쓰게 되면 공용 정적 파일로 옮긴다
-const shortName: Record<string, string> = {
-  SPY: 'S&P 500', QQQ: 'Nasdaq 100', IWM: 'Russell 2000', DIA: 'Dow Jones',
-  XLB: '소재', XLC: '커뮤니케이션', XLE: '에너지', XLF: '금융', XLI: '산업재', XLK: '기술',
-  XLP: '필수소비재', XLRE: '부동산', XLU: '유틸리티', XLV: '헬스케어', XLY: '경기소비재',
-}
-const nameOf = (item: { symbol: string; name: string | null }) => shortName[item.symbol] ?? item.name
-
-// shortcut: 심리 등급 문구는 공포 구간 하나뿐이다. 다른 등급은 copy.ts에 키가 생기면 더한다
-const ratingCopy: Partial<Record<Sentiment['rating'], CopyKey>> = { FEAR: 'sentiment.fear' }
 
 // 위험도 값 단위는 id로 정해진다(API.md 1절). 표기는 목업 risk.ts의 text와 같다
 const bp = (value: number) => num(value, 0) + 'bp'
@@ -43,11 +31,11 @@ const outcomeCopy = (outcome: Result['outcome']) => t(`outcome.${outcome.toLower
 
 export function Dashboard() {
   const { data, error } = useLoad(load, [])
-  if (data && typeof data !== 'string') return <Market data={data} />
+  if (data && data !== 'empty') return <Market data={data} />
   return <div className="screen dashboard">
     <title>OA · 오늘 시장</title>
     <div className="page-title row spread"><h1><Message id="page.dashboard" /></h1></div>
-    {error ? <p className="err">{error}</p> : data ? <p className="empty">{data}</p> : <p className="muted">불러오는 중</p>}
+    {error ? <p className="err"><Message id="load.error" vars={{ message: error }} /></p> : data ? <p className="empty"><Message id="dashboard.empty" /></p> : <p className="muted"><Message id="load.pending" /></p>}
   </div>
 }
 
@@ -59,7 +47,6 @@ function Market({ data }: { data: Data }) {
   // 장 마감 뒤 다음 발표 전까지만 채점 결과가 지금 발표보다 앞서 있다
   const results = data.results.filter(r => r.targetSession > publication.baseSession)
   const filtered = data.changes.filter(c => group === 'all' || copyId[c.group] === group)
-  const rating = sentiment && ratingCopy[sentiment.rating]
   return <div className="screen dashboard">
     <title>OA · 오늘 시장</title>
     <div className="page-title row spread"><h1><Message id="page.dashboard" /></h1><time>{publication.baseSession}</time></div>
@@ -95,7 +82,7 @@ function Market({ data }: { data: Data }) {
         <p className="small"><Message id="risk.source" vars={{ date: day(risk.date), version: risk.version }} /></p>
       </details></section>
       <section className="card"><Heading title={<Message id="sentiment" />} tip="sentiment" />{sentiment ? <>
-        <div className="row"><b className="big">{sentiment.value.toFixed(2)}<span className="small"> /100</span></b>{rating && <Message id={rating} />}</div>
+        <div className="row"><b className="big">{sentiment.value.toFixed(2)}<span className="small"> /100</span></b><Message id={`sentiment.${copyId[sentiment.rating]}`} /></div>
         <div className="sentiment-bar"><i style={{ left: sentiment.value + '%' }} /></div><details><summary><Message id="action.sentiment" /></summary><Message id="sentiment.source" vars={{ date: sentiment.date }} /></details>
       </> : <b className="big">—</b>}</section>
       <section className="card"><Heading title={<Message id="breadth" />} tip="breadth" /><b className="big">{breadth ? breadth.value.toFixed(0) + '%' : '—'}</b></section>

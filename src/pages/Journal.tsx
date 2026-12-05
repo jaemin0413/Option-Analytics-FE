@@ -39,7 +39,7 @@ function PastEntry({ entry }: { entry: JournalEntry }) {
     <p className="journal-compare"><Message id="journal.one" />: <Record me={entry.direction} app={entry.appJudgment} ret={entry.actualReturn} hit={entry.hit} /></p>
     <p className="journal-compare"><Message id="journal.five" />: <Record me={entry.direction5} app={entry.appJudgment} ret={entry.actualReturn5} hit={entry.hit5} /></p>
     {entry.memo && <details><summary><Message id="journal.memo" /></summary><p className="user-memo small">{entry.memo}</p></details>}
-    {entry.appJudgment && <Snapshot value={entry.appJudgment} ret5={entry.actualReturn5} />}
+    {entry.appJudgment ? <Snapshot value={entry.appJudgment} ret5={entry.actualReturn5} /> : <p className="small"><Message id="journal.appPending" /></p>}
   </article>
 }
 
@@ -117,8 +117,9 @@ export function Journal() {
   return <div className="screen journal-page"><title>OA · 판단 기록</title><div className="row spread"><h1><Message id="page.journal" /></h1></div>
     {guest ? <section className="card"><p><Message id="journal.guest" /></p><GuestSample />
       <Link className="btn" to={'/login?next=' + encodeURIComponent('/journal?symbol=' + symbol)}><Message id="action.journal.login" /></Link><Link to="/hit-rates"><Message id="action.verify" /></Link></section> : <>
-      {closed && <section className="card"><Message id="journal.closed" vars={{ date: closed }} /></section>}
-      {error && !info && <p className="err" role="alert">{error}</p>}
+      {/* 화면을 열어 둔 채 마감되면 다음 거래일 칸은 다시 불러와야 생기니 아래에서 쓰라고 하지 않는다 */}
+      {closed && <section className="card"><Message id={locked ? 'journal.locked' : 'journal.closed'} vars={{ date: closed }} /></section>}
+      {error && !info && <p className="err" role="alert"><Message id="load.error" vars={{ message: error }} /></p>}
       <div className="journal-columns"><div className="screen"><form className="card" onSubmit={submit}>
         <Heading title={<>{target} <Message id="journal.entry" /></>} tip="journal" vars={{ close: open?.label ?? '—', limit: MEMO_LIMIT }} level={2} />
         <label className="field"><Message id="journal.symbol" /><input className="input" value={symbol} autoComplete="off" maxLength={16} disabled={locked} aria-invalid={invalid} aria-describedby={invalid ? 'symbol-error' : undefined} onChange={event => select(event.target.value)} /></label>
@@ -130,7 +131,7 @@ export function Journal() {
         {error && info && <p className="err" role="alert">{error}</p>}
         <button className="btn" type="submit" disabled={locked || busy || !info || one == null || five == null || !symbol.trim()}><Message id="action.save" /></button>{saved && <p role="status"><Message id="journal.saved" /></p>}
       </form>{today.map(entry => <section className="card" key={entry.symbol}><div className="row spread"><b>{entry.symbol}</b><Message id="journal.saved" /></div>
-        {entry.appJudgment && <Snapshot value={entry.appJudgment} />}
+        {entry.appJudgment ? <Snapshot value={entry.appJudgment} /> : <p className="small"><Message id="journal.appPending" /></p>}
         {!locked && <button type="button" className="plain-action" onClick={() => { select(entry.symbol); document.querySelector<HTMLInputElement>('.journal-page input')?.focus() }}><Message id="action.journal.edit" /></button>}</section>)}</div>
       <section className="journal-history"><Heading title={<Message id="journal.past" />} tip="past" />
         {past.length === 0 ? <p className="empty"><Message id="journal.empty" /></p> : <>

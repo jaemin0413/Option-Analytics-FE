@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
-import { api, tokens } from '../api'
+import { api, oa, tokens } from '../api'
 import { t } from '../copy'
+import { nameOf } from '../ta/labels'
 import { Message } from './Content'
 
 // 헤더 검색창에 치면 그 자리에서 결과가 펼쳐진다
@@ -19,7 +20,7 @@ function Search() {
     // 늦게 온 이전 검색어 응답이 새 결과를 덮지 않게 한다
     let alive = true
     const timer = setTimeout(() => {
-      api.search(key)
+      oa.tickers(key)
         .then((r) => { if (alive) { setResults(r); setLoaded(key) } })
         .catch(() => { if (alive) { setResults([]); setLoaded(key) } })
     }, 200)
@@ -55,7 +56,7 @@ function Search() {
     {show && <div className="search-results" aria-label="검색 결과">
       {results.map((item) => <Link key={item.symbol} className="search-item" to={'/ticker/' + item.symbol}
         onClick={() => { setQuery(''); setOpen(false) }}>
-        <span className="row"><b>{item.symbol}</b>{item.name && <span className="muted">{item.name}</span>}</span>
+        <span className="row"><b>{item.symbol}</b>{nameOf(item) && <span className="muted">{nameOf(item)}</span>}</span>
         <span aria-hidden="true" className="chevron">›</span>
       </Link>)}
       {!results.length && <p role="status" className="search-empty">
@@ -70,15 +71,15 @@ function Withdraw({ onDone }: { onDone: () => void }) {
   const [agreed, setAgreed] = useState(false)
   const [error, setError] = useState<string | null>(null)
   return <details>
-    <summary>회원 탈퇴</summary>
+    <summary><Message id="account.withdraw" /></summary>
     <div className="field">
-      <p className="sub">계정이 삭제되고 되돌릴 수 없습니다. 다시 쓰려면 새로 가입해야 합니다.</p>
+      <p className="sub"><Message id="account.withdraw.notice" /></p>
       <label className="row" style={{ minHeight: 44 }}>
         <input type="checkbox" checked={agreed} onChange={(event) => setAgreed(event.target.checked)} />
-        되돌릴 수 없다는 것을 확인했습니다
+        <Message id="account.withdraw.confirm" />
       </label>
       <button type="button" className="btn" disabled={!agreed} style={agreed ? { background: 'var(--red)' } : undefined}
-        onClick={() => api.withdraw().then(onDone, (e: Error) => setError(e.message))}>탈퇴하기</button>
+        onClick={() => api.withdraw().then(onDone, (e: Error) => setError(e.message))}><Message id="action.withdraw" /></button>
       {error && <p className="err" role="alert">{error}</p>}
     </div>
   </details>

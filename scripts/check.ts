@@ -1,4 +1,6 @@
 // 프론트 몫 검사(목업 scripts/check.ts에서 옮김). 점수 규칙 검사는 백엔드 테스트로 갔다(TASKS B3).
+import { readdirSync, readFileSync } from 'node:fs'
+import { copy, type CopyKey } from '../src/copy'
 import { changedCategories, scorePosition, valueText } from '../src/ta/presentation'
 import { mergeLevels } from '../src/ta/chart'
 import { dashboardExample } from '../src/types/api.examples'
@@ -33,5 +35,44 @@ for (const { symbol, prior, current } of dashboardExample.changes) {
   check(picks.length > 0, 'change reason not empty '+symbol)
   if (current.categories.some(c => delta(c) > 0)) check(picks.every(c => delta(c) > 0), 'change reason follows grade direction '+symbol)
 }
+
+// 문구 키(F11·F12). 코드에 적힌 키는 copy.ts에 있어야 하고, id="키"·t('키', {…})·topic/tip="주제"로 부른 문구의 {변수}는 다 넘겨야 한다.
+// `grade.${…}`처럼 조립한 키는 앞부분만 알 수 있어 그 접두사 아래 키는 다 쓰는 것으로 친다. 그래서 안 쓰는 키 검사는 접두사 밖에서만 믿을 수 있다.
+const sources = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap(e => e.isDirectory()
+  ? ['fixtures', 'types'].includes(e.name) ? [] : sources(`${dir}/${e.name}`)
+  : /\.tsx?$/.test(e.name) && e.name !== 'copy.ts' ? [readFileSync(`${dir}/${e.name}`, 'utf8')] : [])
+const code = sources('src').join('\n')
+const keys = Object.keys(copy), spaces = new Set(keys.map(k => k.split('.')[0]))
+const topicKeys = (topic: string) => [`tip.${topic}.simple`, `tip.${topic}.detail`]
+const literals = [...code.matchAll(/['"]([\w.]+)['"]/g)].map(m => m[1])
+const used = new Set([...literals, ...[...code.matchAll(/\b(?:topic|tip)="(\w+)"/g)].flatMap(m => topicKeys(m[1]))])
+for (const key of used) if (key.includes('.') && spaces.has(key.split('.')[0])) check(key in copy, 'copy key exists '+key)
+const dynamic = [...new Set([...code.matchAll(/`([a-zA-Z][\w.]*\.)\$\{/g)].map(m => m[1]))]
+const unused = keys.filter(k => !used.has(k) && !dynamic.some(p => k.startsWith(p)))
+check(unused.length === 0, 'unused copy keys: '+unused.join(', '))
+// 객체 리터럴의 최상위 키. 펼침(...)이 있거나 객체가 아니면 모른다(null).
+function objectKeys(from: number) {
+  if (code[from] !== '{') return null
+  const names = new Set<string>()
+  let depth = 0, part = ''
+  for (const c of code.slice(from)) {
+    if ('({['.includes(c) && ++depth === 1) continue
+    if (')}]'.includes(c) && --depth === 0) break
+    if (depth > 1) continue
+    if (c !== ',') { part += c; continue }
+    names.add(part.trim()); part = ''
+  }
+  names.add(part.trim())
+  const found = [...names].filter(Boolean)
+  return found.some(p => p.startsWith('...')) ? null : new Set(found.map(p => p.match(/^\w+/)?.[0] ?? p))
+}
+for (const m of code.matchAll(/\b(id|topic|tip)="([\w.]+)"(\s+vars=\{\s*)?|\bt\('([\w.]+)'(\s*,\s*)?/g)) {
+  const names = m[4] ? [m[4]] : m[1] === 'id' ? [m[2]] : topicKeys(m[2])
+  if (!names.every(k => k in copy)) continue
+  const vars = m[3] || m[5] ? objectKeys(m.index + m[0].length) : new Set<string>()
+  if (!vars) continue
+  for (const key of names) for (const [, name] of copy[key as CopyKey].matchAll(/\{(\w+)\}/g)) check(vars.has(name), `copy var {${name}} passed for ${key}`)
+}
+console.log('copy keys built from prefixes: ' + dynamic.join(' '))
 
 console.log(`check PASS · ${assertions} assertions`)

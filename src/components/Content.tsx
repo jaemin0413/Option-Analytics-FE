@@ -1,11 +1,11 @@
 import { useId, useState, type ReactNode } from 'react'
-import { copy, t, type CopyKey, type CopyVars } from '../copy'
+import { t, type CopyKey, type CopyVars } from '../copy'
 type Topic<Key> = Key extends `tip.${infer Name}.simple` ? Name : never
 export function Tip({ topic, vars }: { topic: Topic<CopyKey>; vars?: CopyVars }) {
   return <details className="inline-tip"><summary aria-label={t('tip.open')}>?</summary><div className="tip-body"><p>{t(`tip.${topic}.simple`, vars)}</p><details><summary>?</summary><p className="small">{t(`tip.${topic}.detail`, vars)}</p></details></div></details>
 }
-export function Message({ id, vars, className }: { id: CopyKey; vars?: CopyVars; className?: string }) {
-  return <span className={(className ?? '') + (copy[id].startsWith('⟦') ? ' copy-placeholder' : '')}>{t(id, vars)}</span>
+export function Message({ id, vars }: { id: CopyKey; vars?: CopyVars }) {
+  return <span>{t(id, vars)}</span>
 }
 export function Heading({ title, tip, vars, level = 2 }: { title: ReactNode; tip?: Topic<CopyKey>; vars?: CopyVars; level?: 1 | 2 }) {
   const [open, setOpen] = useState(false)

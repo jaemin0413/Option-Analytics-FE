@@ -1,7 +1,7 @@
 import { Fragment, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { oa } from '../api'
-import { t, type CopyKey } from '../copy'
+import { t } from '../copy'
 import { Heading, Message } from '../components/Content'
 import { signed } from '../format'
 import { copyId, indicatorName } from '../ta/labels'
@@ -11,8 +11,8 @@ import type { CategoryId, ExperimentId, ExperimentRow, Group, HitRates, Indicato
 const groups: Group[] = ['INDEX_ETF', 'SECTOR_ETF', 'STOCK', 'OTHER_ETF']
 // API enum을 소문자로 바꾸면 문구 키 조각(목업 id)과 같다
 const lower = <S extends string>(value: S) => value.toLowerCase() as Lowercase<S>
-// shortcut: 기간구조 두 가설이 문구 하나(experiment.term)를 같이 쓴다. copy.ts에 키가 생기면 나눈다
-const experimentLabel = { sentiment: 'experiment.sentiment', skew: 'experiment.skew', termContrarian: 'experiment.term', termMomentum: 'experiment.term', oi: 'experiment.oi' } as const satisfies Record<ExperimentId, CopyKey>
+// 스큐·기간구조는 실수집분부터 쌓아서 백테스트에서 빠지는 까닭이 미결제약정이 아니라 과거 옵션 IV다(SPEC 3절)
+const ivHistory: string[] = ['skew', 'termContrarian', 'termMomentum'] satisfies ExperimentId[]
 
 export function HitRate() {
   const [params] = useSearchParams(), groupParam = params.get('group')
@@ -34,7 +34,7 @@ export function HitRate() {
       <fieldset><legend><Message id="filter.coverage" /></legend><div className="chips">{([null, 8, 7, 6] as const).map(id => <button key={id ?? 'all'} aria-pressed={scope.valid === id} onClick={() => filter('valid', id)}>{id ? id + '/8' : t('group.all')}</button>)}</div></fieldset>
       <fieldset><legend><Message id="filter.state" /></legend><div className="chips">{([null, 'SPLIT', 'ALIGNED'] as const).map(id => <button key={id ?? 'all'} aria-pressed={scope.state === id} onClick={() => filter('state', id)}><Message id={`state.${id ? lower(id) : 'all'}`} /></button>)}</div></fieldset>
     </div></details></section>
-    {error ? <p className="err" role="alert" style={{ overflowWrap: 'anywhere' }}>{error}</p> : data ? <Report data={data} horizon={scope.horizon} /> : <p className="muted" role="status">불러오는 중</p>}
+    {error ? <p className="err" role="alert" style={{ overflowWrap: 'anywhere' }}><Message id="load.error" vars={{ message: error }} /></p> : data ? <Report data={data} horizon={scope.horizon} /> : <p className="muted" role="status"><Message id="load.pending" /></p>}
     <Link className="action-link" to="/journal"><Message id="action.myJournal" /></Link>
   </div>
 }
@@ -91,7 +91,7 @@ function Report({ data, horizon }: { data: HitRates; horizon: number }) {
     </section>
     <section className="card" id="verify-details"><Heading title={<Message id="verify.details" />} /><p className="small"><Message id="verify.details.note" /></p>
       <details><summary><Message id="tab.indicators" /></summary><p className="small"><Message id="verify.note.indicators" /></p><ResultTable rows={data.indicators.map(row => ({ ...row, label: indicatorName(row.id as IndicatorId) }))} /></details>
-      <details><summary><Message id="tab.experiments" /></summary><p className="small"><Message id="verify.note.experiments" /></p><ResultTable examples rows={data.experiments.map(row => ({ ...row, label: t(experimentLabel[row.id as ExperimentId]), example: spyValue(row) }))} /></details>
+      <details><summary><Message id="tab.experiments" /></summary><p className="small"><Message id="verify.note.experiments" /></p><ResultTable examples rows={data.experiments.map(row => ({ ...row, label: t(`experiment.${row.id as ExperimentId}`), example: spyValue(row) }))} /></details>
     </section>
   </>
 }
@@ -103,7 +103,7 @@ type TableRow = Pick<StatRow, 'count' | 'rate' | 'ic' | 'unavailable' | 'display
 function ResultTable({ rows, examples }: { rows: TableRow[]; examples?: boolean }) {
   return <div className="table-scroll"><table><thead><tr><th><Message id="table.subject" /></th>{examples && <th>SPY <Message id="table.value" /></th>}<th><Message id="stat.rate" /></th><th>n</th><th><Message id="stat.ic" /></th></tr></thead><tbody>{rows.map(row => {
     const off = row.unavailable || row.displayOnly
-    return <tr key={row.id}><th>{row.label}{row.unavailable && <small><Message id="verify.categoryUnavailable" /></small>}{row.displayOnly && <small><Message id="displayOnly" /></small>}</th>{examples && <td>{row.example}</td>}<td>{off || !row.count ? '—' : percentage(row.rate)}</td><td>{off ? '—' : number(row.count)}</td><td>{off ? '—' : row.ic?.toFixed(2) ?? '—'}</td></tr>
+    return <tr key={row.id}><th>{row.label}{row.unavailable && <small><Message id={ivHistory.includes(row.id) ? 'verify.ivUnavailable' : 'verify.categoryUnavailable'} /></small>}{row.displayOnly && <small><Message id="displayOnly" /></small>}</th>{examples && <td>{row.example}</td>}<td>{off || !row.count ? '—' : percentage(row.rate)}</td><td>{off ? '—' : number(row.count)}</td><td>{off ? '—' : row.ic?.toFixed(2) ?? '—'}</td></tr>
   })}</tbody></table></div>
 }
 function spyValue(row: ExperimentRow) {

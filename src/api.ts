@@ -1,45 +1,5 @@
 import type * as T from './types/api'
 
-// 백엔드 응답 타입은 v1 DTO 이름 그대로 둔다
-export type Range = { iv: number | null; ivExpiry: string | null; fallback: boolean | null; width: number | null; low: number | null; high: number | null; rvWidth: number | null }
-export type Concentration = { expiry: string | null; maxPain: number | null; callWall: number | null; putWall: number | null }
-export type Gex = {
-  weekly: number | null; monthly: number | null; allExpiries: number | null
-  regime: 'DAMPENING' | 'AMPLIFYING' | 'NO_DATA'; official: boolean
-  contracts: number | null; contractMissingRate: number | null; oiMissingRate: number | null; atmMissing: boolean | null
-  byStrike: Record<string, number> | null
-}
-export type Pcr = { volume: number | null; openInterest: number | null; volumeWeek: number | null; openInterestWeek: number | null; percentile: number | null }
-export type Metric = {
-  symbol: string; baseSession: string; targetSession: string; weekTargetSession: string
-  baseClose: number | null; oiAsOfDate: string | null; oiDelayDays: number | null
-  dayRange: Range; weekRange: Range; weekly: Concentration; monthly: Concentration
-  gex: Gex; pcr: Pcr; dayEvent: boolean; weekEvent: boolean
-}
-export type Publication = { publicationId: number; baseSession: string; publishedAt: string | null; modelVersion: string }
-export type EventItem = { date: string; type: 'EARNINGS' | 'FOMC' | 'CPI' | 'JOBS'; symbol: string | null; title: string | null }
-export type SentimentComponent = { name: string; value: number | null; percentile: number | null; asOf: string | null; used: boolean }
-export type Dashboard = {
-  publication: Publication | null
-  indexCards: Metric[]
-  sectors: Metric[]
-  sentiment: { score: number | null; usedCount: number; usedBitset: number; components: SentimentComponent[] } | null
-  events: EventItem[]
-}
-export type SignalItem = { hypothesis: string; horizon: 'NEXT_DAY' | 'WEEK'; targetSession: string; signal: string; inputValue: number | null }
-export type TickerDetail = { publication: Publication; metric: Metric | null; signals: SignalItem[]; events: EventItem[] }
-export type HitRateRow = {
-  subject: string; horizon: string; ivSource: string; regime: string | null; startDate: string
-  total: number; scored: number; hits: number; up: number; upHits: number; down: number; downHits: number
-  abstain: number; noData: number
-  avgWidth: number | null; avgOutsideError: number | null; avgDistance: number | null; avgAbsReturn: number | null; avgRangePct: number | null
-  hitRate: number | null; signalRate: number | null; abstainRate: number | null; missingRate: number | null
-}
-export type HitRates = { all: HitRateRow[]; excludingEvents: HitRateRow[] }
-export type DailyRow = { targetSession: string; horizon: string; scored: number; hits: number }
-export type Direction = 'UP' | 'DOWN' | 'FLAT' | 'HOLD'
-export type JournalEntry = { symbol: string; targetSession: string; direction: Direction; memo: string | null; hit: boolean | null; actualReturn: number | null }
-
 export class ApiError extends Error {
   status: number
   code: string | undefined
@@ -150,22 +110,9 @@ export const api = {
   signUp: (email: string, password: string) => send<void>('POST', '/api/auth/sign-up', { email, password }),
   logout: () => request<void>('POST', '/api/auth/logout'),
   withdraw: () => request<void>('DELETE', '/api/auth/withdraw'),
-  dashboard: () => request<Dashboard>('GET', '/api/dashboard'),
-  search: (q: string) => request<{ symbol: string; name: string | null }[]>('GET', `/api/tickers?q=${encodeURIComponent(q)}`),
-  ticker: (symbol: string) => request<TickerDetail>('GET', `/api/tickers/${encodeURIComponent(symbol)}`),
-  hitRates: (group: string, weekday: string) => {
-    const params = new URLSearchParams()
-    if (group) params.set('group', group)
-    if (weekday) params.set('issuedWeekday', weekday)
-    return request<HitRates>('GET', `/api/hit-rates?${params}`)
-  },
-  daily: (subject: string) => request<DailyRow[]>('GET', `/api/hit-rates/daily?subject=${encodeURIComponent(subject)}`),
-  journals: () => request<JournalEntry[]>('GET', '/api/journals?limit=50'),
-  saveJournal: (entry: { symbol: string; targetSession: string; direction: Direction; memo: string }) =>
-    request<JournalEntry>('PUT', '/api/journals', entry),
 }
 
-// 새 계약(types/api.ts, docs/ta-redesign/API.md) 클라이언트. 옛 페이지가 다 옮겨 오면 위 api의 옛 함수는 지운다
+// 새 계약(types/api.ts, docs/ta-redesign/API.md) 클라이언트. 계정 요청은 위 api에 남겼다
 export const oa = {
   dashboard: () => request<T.Dashboard>('GET', '/api/dashboard'),
   ticker: (symbol: string) => request<T.TickerDetail>('GET', `/api/tickers/${encodeURIComponent(symbol)}`),
