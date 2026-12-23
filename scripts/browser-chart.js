@@ -41,7 +41,7 @@ async (page) => {
       check(/행사가 [\d.]+ · 콜 [\d,]+ · 풋 [\d,]+/.test(await page.locator('.chart-wrap .chart-key').innerText()),'1440 OI hover uses legend',await page.locator('.chart-wrap .chart-key').innerText())
       await page.mouse.move(0,0)
     }
-    await page.getByRole('button',{name:'3M',exact:true}).click();await settle()
+    await page.getByRole('button',{name:'3달',exact:true}).click();await settle()
     box=await page.locator('.chart-host').boundingBox()
     const old=await readRange()
     await page.mouse.move(box.x+box.width*.5,box.y+box.height-12);await page.mouse.down();await page.mouse.move(box.x+box.width*.5+42,box.y+box.height-12,{steps:6});await page.mouse.up();await settle()
@@ -56,7 +56,7 @@ async (page) => {
       check((await page.locator('.lens-chip').innerText()).includes('보는 중'),width+' selection chip '+id)
       check(+state.aux<=1,width+' at most one auxiliary '+id,state.aux)
       check(sameRange(range,await readRange()),width+' preserves zoom '+id,{expected:range,actual:await readRange()})
-      check(await page.getByRole('button',{name:'3M',exact:true}).getAttribute('aria-pressed')==='true',width+' preserves 3M '+id)
+      check(await page.getByRole('button',{name:'3달',exact:true}).getAttribute('aria-pressed')==='true',width+' preserves 3달 '+id)
       if(id in thresholds)check(state.thresholds===JSON.stringify(thresholds[id]),width+' exact vote thresholds '+id,state.thresholds)
       if(['rsi','stochastic','mfi'].includes(id))check((await row.locator('xpath=..').locator('.range-meter').innerText()).replace(/\s/g,'')===thresholds[id].join(''),width+' range meter thresholds '+id)
       if(id==='ichimoku') {

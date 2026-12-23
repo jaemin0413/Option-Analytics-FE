@@ -31,8 +31,11 @@ export const tokens = {
   },
 }
 
-// 로그인이 필요한 건 판단 기록과 계정 요청뿐이다. 공개 GET은 토큰이 만료되거나 잘못돼도 200이라 토큰을 붙이지 않는다(API.md 공통)
-const needsLogin = (method: string, path: string) => method !== 'GET' || path.startsWith('/api/journals')
+// 로그인이 필요한 건 모의투자와 계정 요청뿐이다. 공개 GET은 토큰이 만료되거나 잘못돼도 200이라 토큰을 붙이지 않는다(API.md 공통)
+const needsLogin = (method: string, path: string) => method !== 'GET' || path.startsWith('/api/trading')
+
+// 백엔드 Double이 NaN·무한대면 JSON에 문자열로 온다. 그대로 두면 toFixed에서 화면이 죽어서 값 없음으로 바꾼다
+export const parseBody = (text: string) => JSON.parse(text, (_, v) => v === 'NaN' || v === 'Infinity' || v === '-Infinity' ? null : v)
 
 async function send<T>(method: string, path: string, body?: unknown): Promise<T> {
   const headers: Record<string, string> = {}
@@ -46,7 +49,7 @@ async function send<T>(method: string, path: string, body?: unknown): Promise<T>
   } catch {
     throw new ApiError(0, undefined, '서버에 연결하지 못했습니다. 네트워크를 확인해 주세요.')
   }
-  const json = await res.json().catch(() => null)
+  const json = await res.text().then(parseBody).catch(() => null)
   if (!res.ok) {
     const error = json?.error
     throw new ApiError(res.status, error?.code, error?.message ?? `요청 실패 (${res.status})`)
@@ -76,9 +79,10 @@ async function reissue(): Promise<boolean> {
   return navigator.locks ? navigator.locks.request('option-reissue', run) : run()
 }
 
-export async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+// quiet: 둘러보기만 하는 화면이 곁들여 부를 때. 세션이 끝났어도 로그인 화면으로 보내지 않는다
+export async function request<T>(method: string, path: string, body?: unknown, quiet = false): Promise<T> {
   // 백엔드 없이 화면을 띄울 때(F3). 배포 빌드는 DEV가 false라 fixtures가 묶음에서 빠진다
-  if (import.meta.env.DEV && import.meta.env.VITE_FIXTURE && (method === 'GET' || method === 'PUT')) {
+  if (import.meta.env.DEV && import.meta.env.VITE_FIXTURE && (method === 'GET' || path.startsWith('/api/trading'))) {
     // 주소의 ?fixture=<상태>가 VITE_FIXTURE를 덮는다. 앱 안 링크는 쿼리를 안 넘겨서 같은 탭에선 기억해 둔다
     const query = new URLSearchParams(window.location.search).get('fixture')
     if (query) sessionStorage.setItem('fixture', query)
@@ -93,7 +97,7 @@ export async function request<T>(method: string, path: string, body?: unknown): 
     if (!(e instanceof ApiError) || e.status !== 401 || !needsLogin(method, path)) throw e
     reissuing ??= reissue().finally(() => { reissuing = null })
     if (!(await reissuing)) {
-      if (!path.startsWith('/api/journals')) throw e
+      if (quiet || !path.startsWith('/api/trading')) throw e
       const next = window.location.pathname.slice(import.meta.env.BASE_URL.length - 1) + window.location.search
       window.location.href = `${import.meta.env.BASE_URL}login${next === '/' ? '' : `?next=${encodeURIComponent(next)}`}`
       throw e
@@ -124,6 +128,13 @@ export const oa = {
     for (const [key, value] of Object.entries(scope)) if (value != null) params.set(key, String(value))
     return request<T.HitRates>('GET', `/api/hit-rates?${params}`)
   },
-  journals: () => request<T.Journals>('GET', '/api/journals'),
-  saveJournal: (entry: T.JournalRequest) => request<T.JournalEntry>('PUT', '/api/journals', entry),
+  screener: () => request<T.Screener>('GET', '/api/tickers/screener'),
+  account: (quiet?: boolean) => request<T.Account>('GET', '/api/trading/account', undefined, quiet),
+  openAccount: (initialCashCents: number) => request<T.Account>('POST', '/api/trading/account', { initialCashCents }),
+  orders: () => request<T.Order[]>('GET', '/api/trading/orders?limit=50'),
+  placeOrder: (order: T.OrderRequest) => request<T.Order>('POST', '/api/trading/orders', order),
+  cancelOrder: (clientOrderId: string) => request<T.Order>('DELETE', `/api/trading/orders/${clientOrderId}`),
+  signalReport: () => request<T.SignalReport>('GET', '/api/trading/signal-report'),
+  quote: (symbol: string) => request<T.Quote>('GET', `/api/trading/quotes/${encodeURIComponent(symbol)}`),
+  minuteBars: (symbol: string, days: 1 | 5) => request<T.MinuteBars>('GET', `/api/trading/quotes/${encodeURIComponent(symbol)}/bars?days=${days}`),
 }

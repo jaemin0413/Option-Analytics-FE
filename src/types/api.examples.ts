@@ -1,7 +1,7 @@
 // API.md 예시와 같은 값. tsc가 이 파일을 통과하면 예시가 api.ts 타입에 맞는다는 뜻이다.
 import type {
-  AppJudgment, Chart, Dashboard, ErrorBody, HitRates, JournalEntry, JournalRequest, Journals,
-  Publication, Score, Summary, TickerDetail, TickerItem,
+  Account, AppJudgment, Chart, Dashboard, ErrorBody, HitRates, JournalEntry, JournalRequest, Journals,
+  Order, OrderRequest, Publication, Quote, Score, Screener, Summary, TickerDetail, TickerItem,
 } from './api'
 
 const publication = {
@@ -356,5 +356,32 @@ export const tickerListExample = [
   { symbol: 'GLD', name: 'SPDR Gold Shares', group: 'OTHER_ETF' },
   { symbol: 'SPY', name: 'SPDR S&P 500 ETF Trust', group: 'INDEX_ETF' },
 ] satisfies TickerItem[]
+
+export const screenerExample = {
+  publication,
+  changesSince: '2026-11-30',
+  items: [{
+    symbol: 'AAPL', name: 'Apple Inc.', group: 'STOCK', grade: 'UP', score: 9.4, split: false, close: 356.28, changePercent: 0.42,
+    recentCloses: [351.2, 354.79, 356.28], categories: [{ id: 'trend', value: 0.6 }, { id: 'positioning', value: null }],
+    prior: { grade: 'NEUTRAL', score: 4.1, categories: [{ id: 'trend', value: 0.4 }, { id: 'positioning', value: null }] },
+  }],
+} satisfies Screener
+
+export const accountExample = {
+  cashAvailableCents: 700000, cashReservedCents: 0, createdAt: '2026-11-04T13:50:00Z',
+  positions: [{ symbol: 'AAPL', quantity: 8.644287, reservedQuantity: 0, remainingCostCents: 300000, avgCostPrice: 347.05, currentPrice: 356.28,
+    marketValueCents: 307979, unrealizedPnlCents: 7979, returnRate: 0.0266, halted: false }],
+  totalCostCents: 300000, totalMarketValueCents: 307979, totalUnrealizedPnlCents: 7979, totalEquityCents: 1007979,
+} satisfies Account
+
+export const orderRequestExample = { clientOrderId: '0b0f7f0e-6f0c-4b0e-9a55-0f1c2d3e4f50', symbol: 'AAPL', side: 'BUY', amountCents: 100000 } satisfies OrderRequest
+
+export const orderExample = {
+  orderId: 1, ...orderRequestExample, quantity: null, status: 'OPEN', rejectReason: null, acceptedAt: '2026-12-02T18:12:10Z', eligibleFrom: '2026-12-02T18:13:00Z',
+  closedAt: null, fillBarAt: null, fillPrice: null, fillQuantity: null, fillCents: null,
+} satisfies Order
+
+export const quoteExample = { symbol: 'AAPL', delayedPrice: 356.28, barAt: '2026-12-02T17:56:00Z', priceSource: 'MINUTE_BAR', halted: false,
+  estimatedFillBarAt: '2026-12-02T18:13:00Z', estimatedConfirmAt: '2026-12-02T18:30:00Z' } satisfies Quote
 
 export const errorExample = { error: { code: 'C001', message: '잘못된 요청입니다.' } } satisfies ErrorBody

@@ -1,12 +1,13 @@
 import { useLayoutEffect } from 'react'
-import { Link, Navigate, Route, Routes, useLocation, useParams, useSearchParams } from 'react-router-dom'
+import { Link, Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom'
 import { Layout } from './components/Layout'
 import { Message } from './components/Content'
 import { Auth } from './pages/Auth'
 import { Dashboard } from './pages/Dashboard'
 import { HitRate } from './pages/HitRate'
-import { Journal } from './pages/Journal'
+import { Stocks } from './pages/Stocks'
 import { Ticker } from './pages/Ticker'
+import { Trading } from './pages/Trading'
 
 function ScrollToPage() {
   const { pathname } = useLocation()
@@ -34,12 +35,6 @@ function TickerRoute() {
   return <Ticker key={symbol} />
 }
 
-// 로그인이 필요한 건 판단 기록뿐이다. 비회원이면 페이지가 샘플과 로그인 버튼을 보여 준다
-function JournalRoute() {
-  const [params] = useSearchParams()
-  return <Journal key={params.get('symbol') ?? ''} />
-}
-
 export default function App() {
   return <>
     <ScrollToPage />
@@ -51,8 +46,9 @@ export default function App() {
       <Route element={<Layout />}>
         <Route index element={<Dashboard />} />
         <Route path="/ticker/:symbol" element={<TickerRoute />} />
+        <Route path="/stocks" element={<Stocks />} />
+        <Route path="/trading" element={<Trading />} />
         <Route path="/hit-rates" element={<HitRate />} />
-        <Route path="/journal" element={<JournalRoute />} />
         <Route path="*" element={<UnknownRoute />} />
       </Route>
     </Routes>

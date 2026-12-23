@@ -229,5 +229,94 @@ export type JournalRequest = { symbol: string; targetSession: string; direction:
 // GET /api/tickers?q=
 export type TickerItem = { symbol: string; name: string | null; group: Group }
 
+// GET /api/tickers/screener. 마지막 공개 발표의 전체 종목, 점수 높은 순
+export type ScreenerItem = {
+  symbol: string
+  name: string | null
+  group: Group
+  grade: GradeId
+  score: number
+  split: boolean
+  close: number | null
+  // 퍼센트. 직전 거래일 봉이 없으면 null
+  changePercent: number | null
+  // 최근 최대 20거래일 수정 종가, 오래된 날부터. 분할 뒤에는 close와 단위가 다를 수 있다
+  recentCloses: number[]
+  categories: CategoryValue[]
+  // 직전 공개 발표의 판단
+  prior: Judged | null
+}
+export type Screener = { publication: Publication; changesSince: string | null; items: ScreenerItem[] }
+
+// /api/trading (로그인). 금액은 센트 정수, 수익률은 비율(0.01 = 1%)
+export type Position = {
+  symbol: string
+  quantity: number
+  reservedQuantity: number
+  remainingCostCents: number
+  avgCostPrice: number | null
+  // 시세가 없거나 분할 의심으로 멈춘 종목은 아래 넷이 null
+  currentPrice: number | null
+  marketValueCents: number | null
+  unrealizedPnlCents: number | null
+  returnRate: number | null
+  halted: boolean
+}
+export type Account = {
+  cashAvailableCents: number
+  cashReservedCents: number
+  createdAt: string
+  positions: Position[]
+  totalCostCents: number
+  // 평가할 수 없는 보유 종목이 하나라도 있으면 아래 셋이 null
+  totalMarketValueCents: number | null
+  totalUnrealizedPnlCents: number | null
+  totalEquityCents: number | null
+}
+export type OrderSide = 'BUY' | 'SELL'
+// 매수는 amountCents만, 매도는 quantity만 보낸다
+export type OrderRequest = { clientOrderId: string; symbol: string; side: OrderSide; amountCents?: number; quantity?: number }
+export type OrderStatus = 'OPEN' | 'FILLED' | 'CANCELLED' | 'REJECTED' | 'EXPIRED'
+export type RejectReason = 'INSUFFICIENT_CASH' | 'INSUFFICIENT_POSITION' | 'ZERO_FILL'
+export type Order = {
+  orderId: number
+  clientOrderId: string
+  symbol: string
+  side: OrderSide
+  amountCents: number | null
+  quantity: number | null
+  status: OrderStatus
+  rejectReason: RejectReason | null
+  acceptedAt: string
+  eligibleFrom: string
+  closedAt: string | null
+  fillBarAt: string | null
+  fillPrice: number | null
+  fillQuantity: number | null
+  fillCents: number | null
+}
+export type Quote = {
+  symbol: string
+  delayedPrice: number | null
+  // 일봉 종가로 대신한 값이면 null
+  barAt: string | null
+  priceSource: 'MINUTE_BAR' | 'DAILY_CLOSE' | 'NONE'
+  halted: boolean
+  estimatedFillBarAt: string | null
+  estimatedConfirmAt: string | null
+}
+export type MinuteBar = { barAt: string; open: number; high: number; low: number; close: number; volume: number }
+export type MinuteBars = { symbol: string; days: number; bars: MinuteBar[] }
+// 응답에는 신호별 groups도 오지만 화면에서 안 쓴다
+export type SignalReport = { summary: {
+  buyOrderCount: number
+  totalCostCents: number
+  realizedPnlCents: number
+  unrealizedPnlCents: number
+  totalPnlCents: number
+  returnRate: number | null
+  sellOrderCount: number
+} }
+
 // 실패 응답 본문 전체. detail은 없으면 키가 빠진다(지금 ApiResponse의 NON_NULL).
 export type ErrorBody = { error: { code: string; message: string; detail?: Record<string, unknown> } }

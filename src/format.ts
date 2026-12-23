@@ -31,6 +31,16 @@ export function marketOpenKst(iso: string): { at: Date; label: string } {
 
 export const usd = (value: number | null) => value == null ? '—' : '$' + num(value)
 
+// 모의투자 금액은 센트, 수익률은 비율로 온다
+const sign = (v: number) => v > 0 ? '+' : v < 0 ? '−' : ''
+export const cents = (v: number | null) => usd(v == null ? null : v / 100)
+export const gain = (v: number | null) => v == null ? '—' : sign(v) + '$' + num(Math.abs(v) / 100)
+export const pct = (v: number | null) => v == null ? '—' : sign(v) + num(Math.abs(v * 100)) + '%'
+export const tone = (v: number | null) => !v ? 'flat' : v > 0 ? 'up' : 'down'
+export const quantity = (v: number) => v.toLocaleString('en-US', { maximumFractionDigits: 6 }) + '주'
+// 한국 시각 'M. D. HH:mm'
+export const kst = (iso: string) => new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(iso))
+
 // 'YYYY-MM-DD' 바로 앞 평일.
 // shortcut: 휴장일 달력이 없어 주말만 건너뛴다. 휴장 다음 날엔 바로 앞 거래일이어도 다르게 나온다. 달력이 응답에 오면 바꾼다
 export function previousWeekday(iso: string): string {

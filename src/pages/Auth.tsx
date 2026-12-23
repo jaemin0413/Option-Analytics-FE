@@ -9,9 +9,9 @@ export function Auth({ signup = false }: { signup?: boolean }) {
   const [params] = useSearchParams()
   const joined = (useLocation().state as { joined?: string } | null)?.joined
   const navigate = useNavigate()
-  // 주소창에서 온 값이라 로그인이 필요한 판단 기록 경로만 받는다
+  // 주소창에서 온 값이라 로그인하고 돌아올 화면 경로만 받는다
   const next = params.get('next')
-  const destination = next === '/journal' || next?.startsWith('/journal?') ? next : '/'
+  const destination = next === '/trading' || next?.startsWith('/ticker/') ? next : '/'
   const authLink = (path: string) => path + (destination === '/' ? '' : '?next=' + encodeURIComponent(destination))
   const [email, setEmail] = useState(joined ?? '')
   const [password, setPassword] = useState('')

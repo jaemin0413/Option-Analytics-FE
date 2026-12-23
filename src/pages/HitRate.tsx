@@ -1,5 +1,5 @@
 import { Fragment, useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { useSearchParams } from 'react-router-dom'
 import { oa } from '../api'
 import { t } from '../copy'
 import { Heading, Message } from '../components/Content'
@@ -35,7 +35,6 @@ export function HitRate() {
       <fieldset><legend><Message id="filter.state" /></legend><div className="chips">{([null, 'SPLIT', 'ALIGNED'] as const).map(id => <button key={id ?? 'all'} aria-pressed={scope.state === id} onClick={() => filter('state', id)}><Message id={`state.${id ? lower(id) : 'all'}`} /></button>)}</div></fieldset>
     </div></details></section>
     {error ? <p className="err" role="alert" style={{ overflowWrap: 'anywhere' }}><Message id="load.error" vars={{ message: error }} /></p> : data ? <Report data={data} horizon={scope.horizon} /> : <p className="muted" role="status"><Message id="load.pending" /></p>}
-    <Link className="action-link" to="/journal"><Message id="action.myJournal" /></Link>
   </div>
 }
 

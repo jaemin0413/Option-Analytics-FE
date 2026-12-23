@@ -1,12 +1,13 @@
 // 프론트 몫 검사(목업 scripts/check.ts에서 옮김). 점수 규칙 검사는 백엔드 테스트로 갔다(TASKS B3).
 import { readdirSync, readFileSync } from 'node:fs'
 import { copy, type CopyKey } from '../src/copy'
-import { changedCategories, scorePosition, valueText } from '../src/ta/presentation'
+import { scorePosition, valueText } from '../src/ta/presentation'
 import { matchTickers, searchName } from '../src/ta/labels'
 import { mergeLevels } from '../src/ta/chart'
-import { previousWeekday } from '../src/format'
-import { dashboardExample } from '../src/types/api.examples'
-import type { CategoryValue, GradeId } from '../src/types/api'
+import { parseBody } from '../src/api'
+import { cents, gain, pct, previousWeekday, quantity, tone } from '../src/format'
+import { bandOf, byDayChange, monthChange } from '../src/ta/bands'
+import type { GradeId } from '../src/types/api'
 
 let assertions = 0
 const check = (condition: unknown, message: string) => { if (!condition) throw new Error(message); assertions++ }
@@ -31,15 +32,21 @@ check(previousWeekday('2026-12-01') === '2026-11-30' && previousWeekday('2026-11
 
 for (const value of [.04999,.05001,-.04999,-.05001]) check(Math.sign(Number(valueText({id:'cmf',value}))-Math.sign(value)*.05)===Math.sign(value-Math.sign(value)*.05),'CMF threshold precision')
 
-// 목업은 모든 종목의 전날·오늘 분석으로 돌렸다. 여기선 계약 예시의 등급 변화 행으로 같은 규칙을 본다.
-const gradeRank: Record<string, number> = { STRONG_DOWN: -2, DOWN: -1, NEUTRAL: 0, UP: 1, STRONG_UP: 2 }
-for (const { symbol, prior, current } of dashboardExample.changes) {
-  const sign = Math.sign((gradeRank[current.grade] ?? 0) - (gradeRank[prior.grade] ?? 0)) || Math.sign(current.score - prior.score) || 1
-  const delta = (c: CategoryValue) => ((c.value ?? 0) - (prior.categories.find(p => p.id === c.id)!.value ?? 0)) * sign
-  const picks = changedCategories(current, prior)
-  check(picks.length > 0, 'change reason not empty '+symbol)
-  if (current.categories.some(c => delta(c) > 0)) check(picks.every(c => delta(c) > 0), 'change reason follows grade direction '+symbol)
-}
+// 종목 찾기 한 달 구간: ±3·±10 경계, 종가 20개 미만은 구간 없음
+check([10, 9.99, 3, 2.99, -3, -3.01, -10, -10.01].map(bandOf).join() === '0,1,1,2,2,3,3,4', 'month band boundaries')
+check(bandOf(null) === null && monthChange(Array(19).fill(100)) === null, 'no month band under 20 closes')
+for (const [last, band] of [[110, 0], [103, 1], [97, 2], [90, 3]]) check(bandOf(monthChange([...Array(19).fill(100), last])) === band, 'month band from closes '+last)
+const days = [{ changePercent: null }, { changePercent: -1 }, { changePercent: 2 }]
+check([...days].sort(byDayChange(1)).map(d => d.changePercent).join() === '2,-1,' && [...days].sort(byDayChange(-1)).map(d => d.changePercent).join() === '-1,2,', 'day sort keeps null last')
+
+// 서버가 문자열로 보낸 NaN은 값 없음, 이름 같은 다른 글자는 그대로
+check(JSON.stringify(parseBody('{"a":"NaN","b":["-Infinity",1.5],"c":"NAN"}')) === '{"a":null,"b":[null,1.5],"c":"NAN"}', 'non-finite numbers become null')
+
+// 모의투자 금액은 센트, 수익률은 비율
+check(cents(123456) === '$1,234.56' && cents(0) === '$0.00' && cents(null) === '—', 'cents format')
+check(gain(-50) === '−$0.50' && gain(123456) === '+$1,234.56' && gain(0) === '$0.00' && gain(null) === '—', 'gain format')
+check(pct(.0266) === '+2.66%' && pct(-.1) === '−10.00%' && pct(null) === '—', 'ratio format')
+check(tone(1) === 'up' && tone(-1) === 'down' && tone(0) === 'flat' && tone(null) === 'flat' && quantity(8.6442871) === '8.644287주', 'tone and quantity')
 
 // 종목 검색(F10): 한글 별칭·공백 무시·대소문자 무시, 별칭 없는 심볼은 목록에 있을 때만
 {

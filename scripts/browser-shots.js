@@ -1,5 +1,5 @@
 async (page) => {
-  // 네 페이지(normal)와 afterClose·no-options(폭·위험도 없음)·cpi(비교일 안내) 오늘 시장, verdicts·early 과거 성적을 통째로 찍는다
+  // 다섯 페이지(normal)와 afterClose·no-options(폭·위험도 없음)·cpi(비교일 안내) 오늘 시장, verdicts·early 과거 성적을 통째로 찍는다
   const base='http://localhost:5190/option',shots='../docs/ta-redesign/frontend-shots/'
   const width=page.viewportSize().width,checks=[],failures=[],errors=[]
   page.setDefaultTimeout(12000);page.on('pageerror',e=>errors.push(e.message))
@@ -18,10 +18,11 @@ async (page) => {
     await shoot('dashboard','/?fixture=normal')
     await shoot('ticker-SPY','/ticker/SPY?fixture=normal')
     await shoot('hit-rates','/hit-rates?fixture=normal')
-    await shoot('journal-guest','/journal?fixture=normal')
+    await shoot('stocks','/stocks?fixture=normal')
+    await shoot('trading-guest','/trading?fixture=normal')
     // 이 헤드리스 컨텍스트에서만 쓰는 가짜 토큰. 고정 응답 모드라 서버로 나가지 않는다
     await page.evaluate(()=>localStorage.setItem('accessToken','fixture'))
-    await shoot('journal','/journal?fixture=normal')
+    await shoot('trading','/trading?fixture=normal')
     await page.evaluate(()=>localStorage.removeItem('accessToken'))
     await shoot('dashboard-afterClose','/?fixture=afterClose')
     await shoot('hit-rates-verdicts','/hit-rates?fixture=verdicts')

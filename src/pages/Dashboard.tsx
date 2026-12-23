@@ -1,14 +1,13 @@
-import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ApiError, oa } from '../api'
 import { CategoryStrip, Grade, Summary } from '../components/Assessment'
 import { Heading, Message } from '../components/Content'
+import { Spark } from '../components/Trade'
 import { t } from '../copy'
-import { day, num, previousWeekday, signed, usd } from '../format'
+import { day, num, signed, usd } from '../format'
 import { copyId, nameOf } from '../ta/labels'
-import { changedCategories } from '../ta/presentation'
 import { useLoad } from '../useLoad'
-import type { Dashboard as Data, Group, Result, RiskId, RiskReferenceId, RiskStage } from '../types/api'
+import type { Dashboard as Data, Result, RiskId, RiskReferenceId, RiskStage } from '../types/api'
 
 // 공개 발표가 하나도 없으면(404 M001) 고장이 아니라 빈 상태다
 const load = () => oa.dashboard().catch((e: unknown) => {
@@ -40,13 +39,13 @@ export function Dashboard() {
 }
 
 function Market({ data }: { data: Data }) {
-  const [group, setGroup] = useState<'all' | (typeof copyId)[Group]>('all')
-  const [all, setAll] = useState(false)
+  // 작은 차트는 곁들이는 값이라 따로 받고, 못 받으면 비워 둔다
+  const { data: screener } = useLoad(oa.screener, [])
+  const closes = new Map(screener?.items.map(s => [s.symbol, s.recentCloses]))
   const { publication, risk, sentiment, breadth } = data
   const spy = data.indices[0]
   // 장 마감 뒤 다음 발표 전까지만 채점 결과가 지금 발표보다 앞서 있다
   const results = data.results.filter(r => r.targetSession > publication.baseSession)
-  const filtered = data.changes.filter(c => group === 'all' || copyId[c.group] === group)
   return <div className="screen dashboard">
     <title>OA · 오늘 시장</title>
     <div className="page-title row spread"><h1><Message id="page.dashboard" /></h1><time>{publication.baseSession}</time></div>
@@ -57,21 +56,10 @@ function Market({ data }: { data: Data }) {
       {publication.nextPublishAt && <p className="small"><Message id="result.next" vars={{ time: kstTime(publication.nextPublishAt) }} /></p>}</section>}
     <section className="card market-hero"><Summary data={spy} target={publication.targetSession5} /><div className="summary-actions">
       <Link className="btn btn-weak" to={'/ticker/' + spy.symbol}><Message id="action.ticker" vars={{ symbol: spy.symbol }} /></Link>
-      <Link className="btn" to={'/journal?symbol=' + spy.symbol}><Message id="action.journal" /></Link></div></section>
+      <Link className="btn" to="/stocks"><Message id="dashboard.find" /></Link></div></section>
     <section className="index-grid">{data.indices.map(item => <Link className="card index-card" key={item.symbol} to={'/ticker/' + item.symbol}>
-      <div className="row spread"><b>{item.symbol}</b><span className="small">{nameOf(item)}</span></div><strong className="index-price">{usd(item.close)}</strong><Grade data={item} /><CategoryStrip data={item} mini />
+      <div className="row spread"><b>{item.symbol}</b><span className="small">{nameOf(item)}</span></div><div className="row spread"><strong className="index-price">{usd(item.close)}</strong><Spark values={closes.get(item.symbol)} /></div><Grade data={item} /><CategoryStrip data={item} mini />
     </Link>)}</section>
-    <section className="changes-section"><Heading title={<Message id="changes" />} tip="changes" />
-      <p className="small"><Message id="changes.hint" /></p>
-      {/* 하루가 빠지면 그 앞 발표와 비교된다(API.md 정한 것 24) */}
-      {data.changesSince && data.changesSince !== previousWeekday(publication.baseSession) && <p className="small"><Message id="changes.since" vars={{ date: day(data.changesSince) }} /></p>}
-      <div className="chips">{(['all', 'index', 'sector', 'stock', 'etf'] as const).map(id => <button key={id} type="button" aria-pressed={group === id} onClick={() => { setGroup(id); setAll(false) }}><Message id={`group.${id}`} /></button>)}</div>
-      {!filtered.length && <p className="empty"><Message id="changes.empty" /></p>}
-      {(all ? filtered : filtered.slice(0, 5)).map(item => <Link className="change-row card" key={item.symbol} to={'/ticker/' + item.symbol}>
-        <span><b>{item.symbol}</b><small>{nameOf(item)}</small></span><span className="grade-change"><Grade data={item.prior} score={false} /> → <Grade data={item.current} score={false} /></span><span className="change-reason">{changedCategories(item.current, item.prior).map(c => t(`cat.${c.id}`)).join(' · ')}</span><span aria-hidden="true">›</span>
-      </Link>)}
-      {filtered.length > 5 && <button className="plain-action" type="button" onClick={() => setAll(!all)}><Message id={all ? 'action.less' : 'action.all'} vars={{ count: filtered.length }} /></button>}
-    </section>
     <div className="context-grid"><section className="card risk-card"><Heading title={<Message id="risk" />} tip="risk" />
       {/* 단계는 백엔드 값 그대로. 프론트에서 다시 계산하지 않는다 */}
       <b className="big">{stageText(risk.stage)}</b>

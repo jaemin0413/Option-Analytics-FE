@@ -81,7 +81,7 @@ function Account() {
   const [open, setOpen] = useState(false)
   const navigate = useNavigate()
   const email = tokens.email()
-  // 로그인이 필요한 화면(판단 기록)에 남지 않게 오늘 시장으로 보낸다
+  // 로그인이 필요한 화면(모의투자)에 남지 않게 오늘 시장으로 보낸다
   const leave = () => { tokens.clear(); setOpen(false); navigate('/') }
   const outer = useRef<HTMLDivElement>(null)
   const trigger = useRef<HTMLButtonElement>(null)
@@ -146,8 +146,9 @@ export function Layout() {
         </header>
         <nav className="nav" aria-label="주 메뉴">
           <NavLink to="/" end><Message id="nav.dashboard" /></NavLink>
+          <NavLink to="/stocks"><Message id="nav.stocks" /></NavLink>
+          <NavLink to="/trading"><Message id="nav.trading" /></NavLink>
           <NavLink to="/hit-rates"><Message id="nav.verify" /></NavLink>
-          <NavLink to="/journal"><Message id="nav.journal" /></NavLink>
         </nav>
       </div>
       <main><Outlet /></main>
