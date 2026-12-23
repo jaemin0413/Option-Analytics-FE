@@ -1,4 +1,4 @@
-import type { GradeId, Indicator, Judged } from '../types/api'
+import type { Indicator, Judged } from '../types/api'
 import { thresholds } from './rules'
 
 // calib-v1 경계. 등급은 백엔드가 매기고, 여기 값은 점수 점 위치와 과반 안내에만 쓴다.
@@ -33,16 +33,4 @@ export function valueText(indicator: Pick<Indicator, 'id' | 'value'>, value = in
   while (digits < 12 && (thresholds[indicator.id] ?? []).some(limit => value !== limit &&
     Math.sign(value-limit) !== Math.sign(Number(value.toFixed(digits))-limit))) digits++
   return Number(value.toFixed(digits)).toString()
-}
-
-const rank: Partial<Record<GradeId, number>> = { STRONG_DOWN: -2, DOWN: -1, NEUTRAL: 0, UP: 1, STRONG_UP: 2 }
-// Reasons must point the same way as the grade change: flips toward it first, else the biggest moves toward it.
-export function changedCategories(current: Judged, prior: Judged) {
-  const sign = Math.sign((rank[current.grade] ?? 0) - (rank[prior.grade] ?? 0)) || Math.sign(current.score - prior.score) || 1
-  const moved = current.categories.map(c => {
-    const before = prior.categories.find(p => p.id === c.id)?.value ?? 0, now = c.value ?? 0
-    return { c, d: (now - before) * sign, flipped: Math.sign(now) !== Math.sign(before) }
-  }).sort((a, b) => b.d - a.d)
-  const toward = moved.filter(m => m.d > 0), flipped = toward.filter(m => m.flipped)
-  return (flipped.length ? flipped : toward.length ? toward : moved).slice(0, 2).map(m => m.c)
 }

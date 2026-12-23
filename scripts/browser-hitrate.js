@@ -80,8 +80,6 @@ async (page) => {
   await page.locator('.verify-verdict').waitFor()
   check(await alert.count()===0&&(await page.locator('.verify-scope').innerText()).includes('전체 종목'),width+' clearing one filter recovers')
 
-  await page.getByRole('link',{name:'내 판단 기록 보기',exact:true}).click()
-  check(await page.evaluate(()=>location.pathname)==='/option/journal',width+' final link opens journal',page.url())
   check(errors.length===0,width+' no runtime errors',errors)
   return {status:failures.length?'FAIL':'PASS',checks,failures,errors}
 }

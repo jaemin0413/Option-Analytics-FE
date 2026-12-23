@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, type ReactNode } from 'react'
 import { CandlestickSeries, ColorType, createChart, HistogramSeries, LineSeries, LineStyle, type Time, type IChartApi, type ISeriesApi, type MouseEventParams } from 'lightweight-charts'
 import { t } from '../copy'
 import type { CategoryId, Chart, IndicatorId, Series, TickerDetail } from '../types/api'
@@ -12,9 +12,8 @@ type Runtime = { chart:IChartApi; candles:ISeriesApi<'Candlestick'>; series:ISer
 const variants:Partial<Record<CategoryId,IndicatorId[]>>={trend:['ma','ichimoku','donchian'],momentum:['rsi','stochastic','roc'],volume:['obv','vr','mfi']}
 const levelName = (level:PriceLevel,close:number) => `${t(level.price<close?'chart.support':'chart.resistance')} ${level.price.toFixed(2)} · ${level.kinds.map(k=>t(`level.${k}`)).join('·')}`
 // data: GET /api/tickers/{symbol}/chart, detail: GET /api/tickers/{symbol}
-export function TechnicalChart({ data, detail, view, onIndicator, clearLens }: { data:Chart; detail:TickerDetail; view:ChartView; onIndicator:(lens:CategoryId,id:IndicatorId)=>void; clearLens:()=>void }) {
+export function TechnicalChart({ data, detail, view, onIndicator, clearLens, period, kind, toolbar }: { data:Chart; detail:TickerDetail; view:ChartView; onIndicator:(lens:CategoryId,id:IndicatorId)=>void; clearLens:()=>void; period:number; kind:'candle'|'line'; toolbar:ReactNode }) {
   const host=useRef<HTMLDivElement>(null), overlay=useRef<SVGSVGElement>(null), ribbon=useRef<HTMLDivElement>(null), legend=useRef<HTMLDivElement>(null), runtime=useRef<Runtime|null>(null)
-  const [period,setPeriod]=useState(126)
   const {lens,indicator}=view
   // strikes를 센 주간 만기(API.md 2절). 행사가 잔고 머리에 붙인다
   const expiry=detail.options?.strikesExpiry?t('chart.expiry',{date:`${Number(detail.options.strikesExpiry.slice(5,7))}/${Number(detail.options.strikesExpiry.slice(8,10))}`}):''
@@ -69,11 +68,15 @@ export function TechnicalChart({ data, detail, view, onIndicator, clearLens }: {
     rt.levels.forEach(level=>candles.removePriceLine(level));rt.levels=[]
     candles.setData([...data.bars.map(b=>({...b,time:b.time as Time})),...(isCloud?data.ichimokuFuture.map(b=>({time:b.time as Time})):[])])
     let priceLines=0
+    // 선 보기: 캔들은 축·좌표 계산용으로 남기고 투명하게 둔다
+    const [up,down]=kind==='line'?['transparent','transparent']:['#F04452','#3182F6']
+    candles.applyOptions({upColor:up,wickUpColor:up,downColor:down,wickDownColor:down})
     function line(values:Series,color:string,pane=0,scale?:string) {
       const series=chart.addSeries(LineSeries,{color,lineWidth:1,priceLineVisible:false,lastValueVisible:false,crosshairMarkerVisible:false,...(scale?{priceScaleId:scale}:{})},pane)
       series.setData(values.flatMap((value,i)=>value==null?[]:[{time:data.bars[i].time as Time,value}]))
       rt!.series.push(series);if(pane===0)priceLines++;return series
     }
+    if(kind==='line')line(data.bars.map(b=>b.close),'#333D4B').applyOptions({lineWidth:2})
     const aux=(values:Series,color='#3182F6',scale?:string)=>line(values,color,1,scale)
     function volumeBars() {
       const volume=chart.addSeries(HistogramSeries,{priceLineVisible:false,lastValueVisible:false,priceScaleId:'volume'},1)
@@ -202,7 +205,7 @@ export function TechnicalChart({ data, detail, view, onIndicator, clearLens }: {
     // Auxiliary-axis widths settle during chart layout; restore the same time window afterwards.
     const restoreFrame=requestAnimationFrame(()=>{if(range)chart.timeScale().setVisibleLogicalRange(range);schedule()})
     return ()=>{cancelAnimationFrame(frame);cancelAnimationFrame(restoreFrame);observer.disconnect();chart.unsubscribeCrosshairMove(crosshair);chart.timeScale().unsubscribeVisibleLogicalRangeChange(schedule);element.removeEventListener('pointermove',drag);element.removeEventListener('pointerleave',resetLegend);element.removeEventListener('touchend',resetLegend);element.removeEventListener('wheel',schedule)}
-  },[data,detail,lens,indicator,isCloud,inventory,records,close,defaultLevels,cloud,cloudTop,cloudBottom,n,normalLegend,noData,selected,expiry])
+  },[data,detail,lens,indicator,isCloud,inventory,records,close,defaultLevels,cloud,cloudTop,cloudBottom,n,normalLegend,noData,selected,expiry,kind])
   useEffect(()=>{
     const rt=runtime.current
     if(!rt)return
@@ -211,7 +214,7 @@ export function TechnicalChart({ data, detail, view, onIndicator, clearLens }: {
   },[period,data])
   const cloudCaption=close>cloudTop?'chart.cloudAbove':close<cloudBottom?'chart.cloudBelow':'chart.cloudInside'
   return <section className="chart-card card" id="technical-chart">
-    <div className="chart-toolbar row spread"><div className="seg period-control">{[[63,'3M'],[126,'6M'],[260,'1Y']].map(([value,label])=><button key={value} aria-pressed={period===value} onClick={()=>setPeriod(Number(value))}>{label}</button>)}</div>{lens&&indicator&&<button className="lens-chip" onClick={clearLens}><Message id="chart.view" vars={{category:t(`cat.${lens}`),indicator:indicatorName(indicator)}} /> ×</button>}</div>
+    <div className="chart-toolbar row spread">{toolbar}{lens&&indicator&&<button className="lens-chip" onClick={clearLens}><Message id="chart.view" vars={{category:t(`cat.${lens}`),indicator:indicatorName(indicator)}} /> ×</button>}</div>
     {lens&&variants[lens]&&<div className="chips lens-variants">{variants[lens]!.map(id=><button key={id} aria-pressed={indicator===id} onClick={()=>onIndicator(lens,id)}>{indicatorName(id)}</button>)}</div>}
     <div className="chart-wrap"><div className="chart-key small" ref={legend} aria-live="off" /><div className="chart-host" ref={host} role="img" aria-label={t('chart.label',{symbol:detail.analysis.symbol})}/><svg ref={overlay} className="chart-overlay" aria-hidden="true"/><div className="judgment-ribbon" ref={ribbon} aria-label={t('chart.record')}/></div>
     {lens===null&&<div className="chart-key small">{defaultLevels.map((l,i)=><span key={l.price}>{i>0?' | ':''}{levelName(l,close)}</span>)}</div>}
