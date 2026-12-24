@@ -18,9 +18,23 @@ type FixtureSet = Partial<{
   hitRates: Record<string, HitRates>
   tickers: TickerItem[]
 }>
+// 이번 주 만기가 없는 두 상태는 normal의 AAPL·SPY에서 만든다. monthly의 SPY는 월물 맥스페인까지 빈 경우
+function noWeeklyExpiry(expiryType: 'MONTHLY' | null): FixtureSet {
+  return { details: { ...normal.details, ...Object.fromEntries((['AAPL', 'SPY'] as const).map(symbol => {
+    const d: TickerDetail = normal.details[symbol], o = d.options!
+    const vote = d.analysis.categories.find(c => c.id === 'positioning')!.value!, side = vote > 0 ? 'up' : vote < 0 ? 'down' : 'neutral'
+    const values = expiryType ? { strikesExpiry: '2026-12-18', pain: symbol === 'SPY' ? null : o.pain }
+      : { strikesExpiry: null, put: null, pain: null, call: null, gex: null, strikes: [] }
+    return [symbol, { ...d,
+      analysis: { ...d.analysis, valid: d.analysis.valid - 1, [side]: d.analysis[side] - 1, categories: d.analysis.categories.map(c => c.id === 'positioning' ? { ...c, value: null } : c) },
+      indicators: d.indicators.map(i => i.id === 'maxpain' || i.id === 'walls' ? { ...i, value: null, extra: null, vote: null } : i),
+      options: { ...o, expiryType, sigma: null, low: null, high: null, ...values } }]
+  })) } }
+}
+
 // reference는 no-options와 같은 파일이다(NVDA가 5/8 참고값).
 // halted·new는 모의투자 쪽 상황이고(trading.ts) 나머지 응답은 normal이다
-const states: Record<string, FixtureSet> = { normal, 'no-options': noOptions, reference: noOptions, cpi, earnings, pending, early, verdicts, afterClose, halted: normal, new: normal }
+const states: Record<string, FixtureSet> = { normal, 'no-options': noOptions, reference: noOptions, cpi, earnings, pending, early, verdicts, afterClose, halted: normal, new: normal, monthly: noWeeklyExpiry('MONTHLY'), 'no-expiry': noWeeklyExpiry(null) }
 const fallback: Required<FixtureSet> = normal
 
 // 차트가 없는 종목의 가짜 20일 종가. 종목마다 늘 같고 close로 끝난다

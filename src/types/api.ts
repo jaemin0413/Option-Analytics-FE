@@ -103,7 +103,9 @@ export type Options = {
   low: number | null
   high: number | null
   sigma: number | null
-  // strikes를 센 이번 주 만기 하나
+  // put·pain·call·gex·strikes를 낸 만기. MONTHLY는 이번 주 만기가 없어 월물로 채운 참고값(점수 미반영, sigma·low·high null). 이전 응답에는 키가 없다
+  expiryType?: 'WEEKLY' | 'MONTHLY' | null
+  // strikes를 센 만기 하나
   strikesExpiry: string | null
   // 현재가 ±2σ 안의 행사가. 풋 벽·콜 벽·맥스페인 행사가는 범위 밖이어도 늘 들어 있다.
   strikes: Strike[]

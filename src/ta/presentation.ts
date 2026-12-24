@@ -1,4 +1,5 @@
-import type { Indicator, Judged } from '../types/api'
+import { t } from '../copy'
+import type { Indicator, IndicatorId, Judged, Options } from '../types/api'
 import { thresholds } from './rules'
 
 // calib-v1 경계. 등급은 백엔드가 매기고, 여기 값은 점수 점 위치와 과반 안내에만 쓴다.
@@ -23,6 +24,20 @@ export function strongest(category: { value: number | null; indicators: Indicato
 export function reasonValue(indicator: Indicator) {
   return indicator.vote != null && indicator.vote < 0 && ['swing','walls','highlow'].includes(indicator.id)
     ? indicator.extra ?? null : indicator.value
+}
+// 옵션 값이 어느 만기 것인지. expiryType이 없는 이전 API 응답은 strikesExpiry가 있으면 주간이다
+export function optionsState(o: Options | null) {
+  if (!o) return 'missing'
+  if (o.expiryType === undefined) return o.strikesExpiry ? 'weekly' : 'noWeekly'
+  return o.expiryType === 'MONTHLY' ? 'monthly' : o.expiryType === 'WEEKLY' ? 'weekly' : 'noWeekly'
+}
+export const monthDay = (date: string | null | undefined) => date ? `${Number(date.slice(5,7))}/${Number(date.slice(8,10))}` : ''
+// 점수가 값을 못 낸 지표 자리에 보여줄 월물 참고값. 보여줄 게 없으면 null
+export function monthlyReference(o: Options | null, id: IndicatorId) {
+  if (!o || optionsState(o) !== 'monthly') return null
+  if (id === 'maxpain') return o.pain == null ? null : valueText({ id, value: o.pain })
+  if (id !== 'walls' || (o.put == null && o.call == null)) return null
+  return t('options.walls', { put: valueText({ id, value: o.put }), call: valueText({ id, value: o.call }) })
 }
 export function valueText(indicator: Pick<Indicator, 'id' | 'value'>, value = indicator.value) {
   if (value == null) return '—'

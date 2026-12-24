@@ -175,6 +175,7 @@ export const tickerExample = {
     low: 713.86,
     high: 751.98,
     sigma: 19.06,
+    expiryType: 'WEEKLY',
     strikesExpiry: '2026-12-04',
     strikes: [
       { strike: 740, put: 2610, call: 19840 },
