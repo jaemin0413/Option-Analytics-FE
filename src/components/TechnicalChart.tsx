@@ -7,6 +7,7 @@ import { thresholds, type ChartView } from '../ta/rules'
 import { copyId, indicatorName } from '../ta/labels'
 import { Message, Tip } from './Content'
 import { signed } from '../format'
+import { monthDay, monthlyReference, optionsState } from '../ta/presentation'
 
 type Runtime = { chart:IChartApi; candles:ISeriesApi<'Candlestick'>; series:ISeriesApi<'Line'|'Histogram'>[]; levels:ReturnType<ISeriesApi<'Candlestick'>['createPriceLine']>[] }
 const variants:Partial<Record<CategoryId,IndicatorId[]>>={trend:['ma','ichimoku','donchian'],momentum:['rsi','stochastic','roc'],volume:['obv','vr','mfi']}
@@ -15,21 +16,25 @@ const levelName = (level:PriceLevel,close:number) => `${t(level.price<close?'cha
 export function TechnicalChart({ data, detail, view, onIndicator, clearLens, period, kind, toolbar }: { data:Chart; detail:TickerDetail; view:ChartView; onIndicator:(lens:CategoryId,id:IndicatorId)=>void; clearLens:()=>void; period:number; kind:'candle'|'line'; toolbar:ReactNode }) {
   const host=useRef<HTMLDivElement>(null), overlay=useRef<SVGSVGElement>(null), ribbon=useRef<HTMLDivElement>(null), legend=useRef<HTMLDivElement>(null), runtime=useRef<Runtime|null>(null)
   const {lens,indicator}=view
-  // strikes를 센 주간 만기(API.md 2절). 행사가 잔고 머리에 붙인다
-  const expiry=detail.options?.strikesExpiry?t('chart.expiry',{date:`${Number(detail.options.strikesExpiry.slice(5,7))}/${Number(detail.options.strikesExpiry.slice(8,10))}`}):''
-  const inventory=useMemo(()=>{const o=detail.options;return o?o.strikes.map(s=>({...s,kinds:(['put','call','pain'] as const).filter(k=>o[k]===s.strike)})):[]},[detail])
+  const state=optionsState(detail.options), monthly=state==='monthly'
+  // strikes를 센 만기(API.md 2절). 행사가 잔고 머리에 붙인다
+  const date=monthDay(detail.options?.strikesExpiry)
+  const expiry=date?t(monthly?'chart.monthlyExpiry':'chart.expiry',{date}):''
+  // 월물 잔고는 점수에 안 쓴 값이라 옵션 포지션 보기에서만 그린다
+  const inventory=useMemo(()=>{const o=detail.options;return o&&(!monthly||lens==='positioning')?o.strikes.map(s=>({...s,kinds:(['put','call','pain'] as const).filter(k=>o[k]===s.strike)})):[]},[detail,monthly,lens])
   const cloud=useMemo(()=>[...data.bars.map((bar,i)=>({time:bar.time,a:data.lines.spanA[i],b:data.lines.spanB[i]})),...data.ichimokuFuture],[data])
   const records=useMemo(()=>data.bars.map((bar,i)=>({time:bar.time,grade:data.stored.grade[i],score:data.stored.score[i],source:data.stored.source[i]})),[data])
   const close=data.bars.at(-1)!.close, defaultLevels=useMemo(()=>nearestLevels(data,detail),[data,detail])
   const isCloud=indicator==='ichimoku', n=data.bars.length-1
   const cloudTop=Math.max(data.lines.spanA[n]!,data.lines.spanB[n]!), cloudBottom=Math.min(data.lines.spanA[n]!,data.lines.spanB[n]!)
   const selected=detail.indicators.find(v=>v.id===indicator)
-  const noData=!!lens&&!!selected&&selected.value==null
+  const noData=!!lens&&!!selected&&selected.value==null&&!monthlyReference(detail.options,selected.id)
+  const missing=lens==='positioning'&&state==='noWeekly'?'options.noWeekly':'indicator.missing'
   const normalLegend=JSON.stringify((()=>{
     const entries:{text:string;color?:string}[]=[]
     const add=(text:string,color?:string)=>entries.push({text,color})
     const ma=(days:20|50|200,color:string)=>add(t('chart.maValue',{days,value:data.lines[`ma${days}`][n]?.toFixed(2)??'—'}),color)
-    if(noData){add(t('indicator.missing'));return entries}
+    if(noData){add(t(missing));return entries}
     if(lens===null){ma(50,'#bf8620');ma(200,'#795ca7')}
     else if(indicator==='ichimoku'){add(t('chart.tenkan'),'#3182F6');add(t('chart.kijun'),'#bf8620')}
     else if(indicator==='adx'){add('ADX','#3182F6');add('+DI','#F04452');add('−DI','#bf8620')}
@@ -218,9 +223,9 @@ export function TechnicalChart({ data, detail, view, onIndicator, clearLens, per
     {lens&&variants[lens]&&<div className="chips lens-variants">{variants[lens]!.map(id=><button key={id} aria-pressed={indicator===id} onClick={()=>onIndicator(lens,id)}>{indicatorName(id)}</button>)}</div>}
     <div className="chart-wrap"><div className="chart-key small" ref={legend} aria-live="off" /><div className="chart-host" ref={host} role="img" aria-label={t('chart.label',{symbol:detail.analysis.symbol})}/><svg ref={overlay} className="chart-overlay" aria-hidden="true"/><div className="judgment-ribbon" ref={ribbon} aria-label={t('chart.record')}/></div>
     {lens===null&&<div className="chart-key small">{defaultLevels.map((l,i)=><span key={l.price}>{i>0?' | ':''}{levelName(l,close)}</span>)}</div>}
-    <div className="small chart-meaning"><Message id="chart.meaning" /><span className="chart-touch"> · <Message id="chart.touch" /></span></div>
-    {lens&&<div className="small lens-caption"><Message id={noData?'indicator.missing':isCloud?cloudCaption:`lensCaption.${lens}`} />{isCloud&&<Tip topic="ichimoku" />}</div>}
-    {lens==='positioning'&&<section className="mobile-inventory"><h2><Message id="chart.inventory" />{expiry&&<small> · {expiry}</small>}</h2><div className="inventory-heading"><Message id="options.put" /><Message id="options.call" /></div>{inventory.map((o,i)=>{const max=Math.max(...inventory.flatMap(v=>[v.put,v.call])),crossed=i>0&&inventory[i-1].strike>close&&o.strike<=close;return <div key={o.strike}>{crossed&&<div className="current-divider"><Message id="chart.current" /> {close.toFixed(2)}</div>}<button className="inventory-row" onClick={()=>{if(legend.current)legend.current.textContent=t('chart.oiValue',{strike:o.strike.toFixed(2),call:o.call.toLocaleString('en-US'),put:o.put.toLocaleString('en-US')})}}><span>{o.strike.toFixed(2)}</span><i className="put-bar" style={{width:`${o.put/max*100}%`}}/><i className="call-bar" style={{width:`${o.call/max*100}%`}}/><small>{o.kinds.map(k=>t(`level.${k}`)).join('·')}</small></button></div>})}{!inventory.length&&<Message id="options.missing" />}</section>}
+    <div className="small chart-meaning"><Message id={detail.options?.low!=null&&detail.options.high!=null?'chart.meaning':'chart.meaning.noRange'} /><span className="chart-touch"> · <Message id="chart.touch" /></span></div>
+    {lens&&<div className="small lens-caption">{monthly&&lens==='positioning'?<span>{t('options.monthly',{date})} · {t('options.unscored')}</span>:<Message id={noData?missing:isCloud?cloudCaption:`lensCaption.${lens}`} />}{isCloud&&<Tip topic="ichimoku" />}</div>}
+    {lens==='positioning'&&<section className="mobile-inventory"><h2><Message id="chart.inventory" />{expiry&&<small> · {expiry}</small>}</h2><div className="inventory-heading"><Message id="options.put" /><Message id="options.call" /></div>{inventory.map((o,i)=>{const max=Math.max(...inventory.flatMap(v=>[v.put,v.call])),crossed=i>0&&inventory[i-1].strike>close&&o.strike<=close;return <div key={o.strike}>{crossed&&<div className="current-divider"><Message id="chart.current" /> {close.toFixed(2)}</div>}<button className="inventory-row" onClick={()=>{if(legend.current)legend.current.textContent=t('chart.oiValue',{strike:o.strike.toFixed(2),call:o.call.toLocaleString('en-US'),put:o.put.toLocaleString('en-US')})}}><span>{o.strike.toFixed(2)}</span><i className="put-bar" style={{width:`${o.put/max*100}%`}}/><i className="call-bar" style={{width:`${o.call/max*100}%`}}/><small>{o.kinds.map(k=>t(`level.${k}`)).join('·')}</small></button></div>})}{!inventory.length&&<Message id={state==='noWeekly'?'options.noWeekly':'options.missing'} />}</section>}
     <p className="chart-credit small"><a href="https://www.tradingview.com/" target="_blank" rel="noreferrer">TradingView</a> · Lightweight Charts™</p>
   </section>
 }

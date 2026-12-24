@@ -1,13 +1,13 @@
 // 프론트 몫 검사(목업 scripts/check.ts에서 옮김). 점수 규칙 검사는 백엔드 테스트로 갔다(TASKS B3).
 import { readdirSync, readFileSync } from 'node:fs'
 import { copy, type CopyKey } from '../src/copy'
-import { scorePosition, valueText } from '../src/ta/presentation'
+import { monthDay, monthlyReference, optionsState, scorePosition, valueText } from '../src/ta/presentation'
 import { matchTickers, searchName } from '../src/ta/labels'
 import { mergeLevels } from '../src/ta/chart'
 import { parseBody } from '../src/api'
 import { cents, gain, pct, previousWeekday, quantity, tone } from '../src/format'
 import { bandOf, byDayChange, monthChange } from '../src/ta/bands'
-import type { GradeId } from '../src/types/api'
+import type { GradeId, Options } from '../src/types/api'
 
 let assertions = 0
 const check = (condition: unknown, message: string) => { if (!condition) throw new Error(message); assertions++ }
@@ -31,6 +31,18 @@ check(mergeLevels([{price:100,kinds:['put']},{price:100.51,kinds:['pain']}]).len
 check(previousWeekday('2026-12-01') === '2026-11-30' && previousWeekday('2026-11-30') === '2026-11-27', 'previous weekday skips weekend')
 
 for (const value of [.04999,.05001,-.04999,-.05001]) check(Math.sign(Number(valueText({id:'cmf',value}))-Math.sign(value)*.05)===Math.sign(value-Math.sign(value)*.05),'CMF threshold precision')
+
+// 옵션 만기 상태: expiryType이 없는 이전 응답도 읽고, 월물 참고값은 MONTHLY에서만
+{
+  const o = (part: Partial<Options>) => ({ put: 350, pain: 353, call: 360, strikesExpiry: '2027-01-15', ...part }) as Options
+  check([null, o({ expiryType: 'WEEKLY' }), o({ expiryType: 'MONTHLY' }), o({ expiryType: null }), o({}), o({ strikesExpiry: null })].map(optionsState).join()
+    === 'missing,weekly,monthly,noWeekly,weekly,noWeekly', 'options expiry state')
+  const monthly = o({ expiryType: 'MONTHLY' })
+  check(monthlyReference(monthly, 'maxpain') === '353' && monthlyReference(monthly, 'walls') === '풋 350 · 콜 360', 'monthly reference values')
+  check(monthlyReference(o({ expiryType: 'MONTHLY', pain: null }), 'maxpain') === null && monthlyReference(o({ expiryType: 'MONTHLY', put: null, call: null }), 'walls') === null
+    && monthlyReference(o({ expiryType: 'WEEKLY' }), 'maxpain') === null, 'no reference for empty or weekly values')
+  check(monthDay('2027-01-05') === '1/5' && monthDay(null) === '', 'month/day')
+}
 
 // 종목 찾기 한 달 구간: ±3·±10 경계, 종가 20개 미만은 구간 없음
 check([10, 9.99, 3, 2.99, -3, -3.01, -10, -10.01].map(bandOf).join() === '0,1,1,2,2,3,3,4', 'month band boundaries')

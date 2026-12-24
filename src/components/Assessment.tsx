@@ -2,7 +2,7 @@ import { signed } from '../format'
 import { t } from '../copy'
 import type { CategoryId, Group, Indicator, IndicatorId, Judged, Score, TickerDetail } from '../types/api'
 import { categoryOf, thresholds, type ChartView } from '../ta/rules'
-import { calibration, reasonValue, scorePosition, side, strongest, valueText } from '../ta/presentation'
+import { calibration, monthDay, monthlyReference, optionsState, reasonValue, scorePosition, side, strongest, valueText } from '../ta/presentation'
 import { copyId, indicatorName } from '../ta/labels'
 import { Heading, Message, Tip } from './Content'
 
@@ -50,24 +50,28 @@ function status(indicator: Indicator) {
   return indicator.vote == null ? 'displayOnly' as const : indicator.vote > 0 ? 'indicator.up' as const : indicator.vote < 0 ? 'indicator.down' as const : 'indicator.middle' as const
 }
 export function Categories({ data, view, onLens, onIndicator }: { data: TickerDetail; view: ChartView; onLens: (id: CategoryId) => void; onIndicator: (lens:CategoryId,id:IndicatorId)=>void }) {
+  const state = optionsState(data.options)
   return <section className="categories"><Heading title={<Message id="categories" />} tip="categories" />{data.analysis.categories.map(c => {
     const category = { ...c, indicators: data.indicators.filter(i => categoryOf[i.id] === c.id) }
     const reason = strongest(category)
+    // 옵션은 있는데 이번 주 만기가 없어 점수가 옵션 포지션을 비운 경우
+    const noWeekly = category.id === 'positioning' && (state === 'monthly' || state === 'noWeekly') && category.indicators.every(i => i.value == null)
     return <div className="category card" key={category.id}>
       <button className="category-lens" aria-pressed={view.lens === category.id} onClick={() => onLens(category.id)}>
         <span><b><Message id={`cat.${category.id}`} /></b><small><Message id={`cat.${category.id}.sub`} /></small></span>
         <span className="category-meter" title={category.value == null ? '—' : signed(category.value, 2)}><i className={side(category.value ?? 0)} style={{ width: Math.abs(category.value ?? 0) * 50 + '%', left: (category.value ?? 0) < 0 ? (50 + (category.value ?? 0) * 50) + '%' : '50%' }} /></span>
         <b className={side(category.value ?? 0)} title={category.value == null ? '—' : signed(category.value, 2)}>{arrow(category.value)}</b>
-        <span className="category-reason" data-vote={reason?.vote ?? ''} data-category-value={category.value ?? ''}>{reason && reason.id !== 'atr' && reason.id !== 'rv' ? <><span>{t(`indicatorName.${reason.id}`)} · </span><Message id={`reason.${reason.id}`} vars={{ value: valueText(reason, reasonValue(reason)), name: t(reason.id==='highlow'?(reason.vote!<0?'level.low52':'level.high52'):reason.id==='walls'?(reason.vote!<0?'options.call':'options.put'):reason.vote!<0?'level.resistance':'level.support'), state: stateWord(reason.id, reason.vote), direction: arrow(reason.vote), position: t(reason.id==='obv'?(reason.vote!>0?'position.aboveMean':'position.belowMean'):reason.vote!>0?'position.belowBand':reason.vote!<0?'position.aboveBand':'position.insideBand') }} /></> : <Message id="indicator.missing" />}</span>
+        <span className="category-reason" data-vote={reason?.vote ?? ''} data-category-value={category.value ?? ''}>{reason && reason.id !== 'atr' && reason.id !== 'rv' ? <><span>{t(`indicatorName.${reason.id}`)} · </span><Message id={`reason.${reason.id}`} vars={{ value: valueText(reason, reasonValue(reason)), name: t(reason.id==='highlow'?(reason.vote!<0?'level.low52':'level.high52'):reason.id==='walls'?(reason.vote!<0?'options.call':'options.put'):reason.vote!<0?'level.resistance':'level.support'), state: stateWord(reason.id, reason.vote), direction: arrow(reason.vote), position: t(reason.id==='obv'?(reason.vote!>0?'position.aboveMean':'position.belowMean'):reason.vote!>0?'position.belowBand':reason.vote!<0?'position.aboveBand':'position.insideBand') }} /></> : !noWeekly ? <Message id="indicator.missing" /> : state === 'noWeekly' ? <Message id="options.noWeekly" />
+          : <><Message id="options.monthly" vars={{ date: monthDay(data.options?.strikesExpiry) }} /> <span className="badge warning"><Message id="options.unscored" /></span></>}</span>
       </button>
-      <details><summary className="indicator-expand"><Message id="category.expand" /></summary><div className="indicator-list">{category.indicators.map(indicator => <div className="indicator-row" key={indicator.id}>
+      <details><summary className="indicator-expand"><Message id="category.expand" /></summary><div className="indicator-list">{category.indicators.map(indicator => { const reference = indicator.value == null ? monthlyReference(data.options, indicator.id) : null; return <div className="indicator-row" key={indicator.id}>
         <button className="indicator-select" data-indicator={indicator.id} aria-pressed={view.lens===category.id&&view.indicator===indicator.id} onClick={()=>onIndicator(category.id,indicator.id)}>
-          <span>{indicatorName(indicator.id)} <b title={String(indicator.value ?? '—')}>{valueText(indicator)}</b></span><span className={side(indicator.vote ?? 0)}><Message id={status(indicator)} /> {arrow(indicator.vote)}</span>
+          <span>{indicatorName(indicator.id)} <b title={reference ?? String(indicator.value ?? '—')}>{reference ?? valueText(indicator)}</b></span><span className={side(indicator.vote ?? 0)}>{reference ? <Message id="options.unscored" /> : <><Message id={noWeekly && state === 'noWeekly' ? 'options.noWeekly' : status(indicator)} /> {arrow(indicator.vote)}</>}</span>
           {view.lens===category.id&&view.indicator===indicator.id&&<small><Message id="chart.selected" /></small>}
         </button>
-        <Tip topic={indicator.id} />
+        <Tip topic={!reference ? indicator.id : indicator.id === 'walls' ? 'wallsMonthly' : 'maxpainMonthly'} />
         {['rsi','stochastic','mfi'].includes(indicator.id) && indicator.value != null && <div className="range-meter" style={{background:`linear-gradient(90deg,#E8F3FF ${thresholds[indicator.id]![0]}%,#F9FAFB ${thresholds[indicator.id]![0]}%,#F9FAFB ${thresholds[indicator.id]![1]}%,#FFEEEE ${thresholds[indicator.id]![1]}%)`}}>{thresholds[indicator.id]!.map(v=><span key={v} style={{left:`${v}%`}}>{v}</span>)}<i style={{ left: `${Math.max(0,Math.min(100,indicator.value))}%` }} /></div>}
-      </div>)}</div></details>
+      </div> })}</div></details>
     </div>
   })}</section>
 }

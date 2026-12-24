@@ -410,6 +410,16 @@ DECISIONS.md 고정 범주·부제·등급은 그대로 유지. 그 외 새 뜻�
 | verify.grades.early | 과거 성적 등급별 카드 결론 | gradeVerdict EARLY: 뚜렷과 쪽이 같은 날 함께 있는 날이 20일 미만 | — | 40 | 12-05 API 변경(정한 것 12); 규칙 7·8 |
 | verify.filterFree | 과거 성적 예상 범위·맥스페인 거리 카드 | 참여 범주(valid)·엇갈림 여부(state) 필터가 이 카드에는 안 걸림 | — | 40 | 12-05 API 변경(정한 것 27); 필터 이름은 화면 칩 제목 그대로 |
 | chart.expiry | 종목 차트 행사가 잔고 머리·모바일 잔고 제목 | strikes를 센 이번 주 만기(options.strikesExpiry) | date | 10 | 12-05 API 변경(정한 것 22); 날짜는 M/D |
+| chart.monthlyExpiry | 종목 차트 행사가 잔고 머리·모바일 잔고 제목 | strikes를 센 월물 만기(options.expiryType MONTHLY) | date | 10 | 월물 참고값(#92); 날짜는 M/D |
+| options.monthly | 옵션 포지션 카드·차트 설명·옵션 스냅샷 | 이번 주 만기가 없어 월물 값을 보여줌 | date | 40 | 월물 참고값(#92); 규칙 7·8 |
+| options.noWeekly | 옵션 포지션 카드·차트·옵션 스냅샷 | 옵션 자료는 있으나 이번 주 만기도 월물 값도 없음 | — | 12 | 월물 참고값(#92); options.missing과 구분 |
+| options.unscored | 월물 참고값 옆 | 점수에 넣지 않은 값 | — | 12 | 월물 참고값(#92); 규칙 7·8 |
+| options.walls | GEX 콜·풋 벽 지표 줄 | 월물 풋 벽·콜 벽 행사가 | put, call | 30 | 월물 참고값(#92) |
+| tip.maxpainMonthly.detail | 종목 맥스페인 2단 설명(월물 참고값) | 이번 주 만기가 없어 월물로 구함; 이번 주 만기가 있을 때만 채점 | — | 240 | 월물 참고값(#92); 규칙 7·8 |
+| tip.maxpainMonthly.simple | 종목 맥스페인 1단 설명(월물 참고값) | 맥스페인 뜻; 점수에 넣지 않음 | — | 85 | 월물 참고값(#92); 규칙 7·8 |
+| tip.wallsMonthly.detail | 종목 GEX 콜·풋 벽 2단 설명(월물 참고값) | 이번 주 만기가 없어 월물로 구함; 이번 주 만기가 있을 때만 채점 | — | 240 | 월물 참고값(#92); 규칙 7·8 |
+| tip.wallsMonthly.simple | 종목 GEX 콜·풋 벽 1단 설명(월물 참고값) | 벽 뜻; 점수에 넣지 않음 | — | 85 | 월물 참고값(#92); 규칙 7·8 |
+| chart.meaning.noRange | 종목 차트 아래 설명 | 주간 예상 범위(low·high)가 없어 음영 없음; 하단 띠=앱 판단 기록 | — | 110 | 월물 참고값(#92); chart.meaning에서 음영만 뺌 |
 | nav.stocks | 상단 주 메뉴·화면 제목 | 종목 찾기 이동 | — | 10 | 모의투자·종목 찾기 프론트; 규칙 7·8 |
 | nav.trading | 상단 주 메뉴·화면·주문 칸 제목 | 모의투자 이동 | — | 10 | 모의투자·종목 찾기 프론트; 규칙 7·8 |
 | dashboard.find | 오늘 시장 첫 카드 | 종목 찾기 이동; 상승 판단 종목을 볼 수 있음 | — | 20 | 모의투자·종목 찾기 프론트; 규칙 7·8 |

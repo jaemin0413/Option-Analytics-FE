@@ -11,6 +11,7 @@ import { useLoad } from '../useLoad'
 import { gain, kst, pct, tone, usd } from '../format'
 import { t } from '../copy'
 import { nameOf } from '../ta/labels'
+import { monthDay, optionsState } from '../ta/presentation'
 import { defaultIndicator, type ChartView } from '../ta/rules'
 import type { Account, CategoryId, IndicatorId, Order, OrderSide, Quote, TickerDetail } from '../types/api'
 
@@ -54,7 +55,7 @@ function Detail({ symbol, data }: { symbol: string; data: TickerDetail }) {
   const range: Range = guest && typeof look.range === 'string' ? 126 : look.range
   // 차트는 상세와 따로 받는다(계약 6). 상세는 먼저 그리고 차트 칸만 기다린다
   const chart = useLoad(() => oa.chart(symbol).catch(e => e instanceof ApiError && e.status === 404 ? { bars: [] } as never : Promise.reject(e)), [symbol])
-  const { analysis: a, options: o } = data, lens = view.lens
+  const { analysis: a, options: o } = data, lens = view.lens, optionState = optionsState(o)
   // 지표는 일봉 차트에만 그려지니 분봉을 보던 중이면 6달로 돌린다
   function selectLens(id: CategoryId) { if (typeof range === 'string') change({ range: 126 }); setView(lens === id ? NONE : { lens: id, indicator: defaultIndicator[id] }) }
   function selectIndicator(lens: CategoryId, indicator: IndicatorId) {
@@ -82,10 +83,12 @@ function Detail({ symbol, data }: { symbol: string; data: TickerDetail }) {
       <aside className="ticker-aside">{panel}<div className="card">{summary}</div><Categories data={data} view={view} onLens={selectLens} onIndicator={selectIndicator} /></aside>
       <div className="mobile-categories"><Categories data={data} view={view} onLens={selectLens} onIndicator={selectIndicator} /></div>
       <div className="ticker-options"><details><summary><Message id="options.detail" /></summary><Heading title={<Message id="options.detail" />} tip="options" />
-        {o ? <><div className="option-tiles">{([
+        {o ? <>{optionState === 'noWeekly' ? <p className="empty"><Message id="options.noWeekly" /></p> : <>
+          {optionState === 'monthly' && <p className="small"><Message id="options.monthly" vars={{ date: monthDay(o.strikesExpiry) }} /> · <Message id="options.unscored" /></p>}
+          <div className="option-tiles">{([
           ['options.put', usd(o.put)], ['options.pain', usd(o.pain)], ['options.call', usd(o.call)],
           ['options.regime', <Message id={o.gex == null ? 'indicator.missing' : o.gex >= 0 ? 'options.positive' : 'options.negative'} />],
-        ] as const).map(([label, value]) => <div className="card" key={label}><Message id={label} /><b>{value}</b></div>)}</div>
+        ] as const).map(([label, value]) => <div className="card" key={label}><Message id={label} /><b>{value}</b></div>)}</div></>}
           <p className="small"><Message id="options.secondary" vars={{ pcr: o.pcrRank ?? '—', iv: o.ivRank ?? '—' }} /></p></>
           : <p className="empty"><Message id="options.missing" /></p>}
       </details></div>
